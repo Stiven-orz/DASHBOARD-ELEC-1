@@ -1,0 +1,2260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CMMS · Dashboard Unificado · ECCI 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#0a0c10;
+  --surface:#111318;
+  --surface2:#181c24;
+  --surface3:#1e2330;
+  --border:#22293a;
+  --border2:#2d3650;
+  --accent:#00e5a0;
+  --accent2:#ff6b35;
+  --accent3:#4e9cff;
+  --accent4:#ffd166;
+  --accent5:#a78bfa;
+  --text:#eef2ff;
+  --muted:#7b8ab8;
+  --muted2:#4a5578;
+  --red:#ff4d6d;
+  --green:#00e5a0;
+  --yellow:#ffd166;
+  --font-head:'Syne',sans-serif;
+  --font-mono:'Space Mono',monospace;
+  --radius:14px;
+  --radius-sm:8px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-head);min-height:100vh;overflow-x:hidden;}
+
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,229,160,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,160,.025) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;z-index:0;
+}
+
+/* ── NAV ── */
+nav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 32px;border-bottom:1px solid var(--border);
+  background:rgba(10,12,16,.95);position:sticky;top:0;z-index:200;
+  backdrop-filter:blur(16px);gap:12px;flex-wrap:wrap;
+}
+.nav-left{display:flex;align-items:center;gap:14px;}
+.nav-badge{
+  background:var(--accent);color:#000;font-family:var(--font-mono);
+  font-size:11px;font-weight:700;padding:5px 12px;border-radius:5px;letter-spacing:.08em;
+  animation:pulse-badge 3s ease-in-out infinite;flex-shrink:0;
+}
+@keyframes pulse-badge{0%,100%{box-shadow:0 0 0 0 rgba(0,229,160,.4);}50%{box-shadow:0 0 0 6px rgba(0,229,160,0);}}
+.nav-title-block .t{font-size:14px;font-weight:800;color:var(--text);}
+.nav-title-block .s{font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:1px;}
+
+/* tab nav */
+.nav-tabs{display:flex;gap:4px;flex-wrap:wrap;}
+.tab-btn{
+  background:none;border:1px solid transparent;color:var(--muted);
+  font-family:var(--font-head);font-size:12px;font-weight:700;
+  padding:6px 14px;border-radius:7px;cursor:pointer;transition:.2s;
+}
+.tab-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,229,160,.07);}
+.tab-btn:hover:not(.active){border-color:var(--border);color:var(--text);}
+
+.nav-right{display:flex;align-items:center;gap:10px;}
+.nav-status{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:5px 10px;}
+.online-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green);animation:blink 1.5s ease-in-out infinite;flex-shrink:0;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.nav-time{font-family:var(--font-mono);font-size:10px;color:var(--muted);}
+.nav-user{display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;transition:.2s;}
+.nav-user:hover{border-color:var(--accent);color:var(--accent);}
+.avatar{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#000;}
+
+/* ── LAYOUT ── */
+main{padding:28px 32px 60px;max-width:1440px;margin:0 auto;position:relative;z-index:1;}
+.page{display:none;animation:fadeIn .3s ease;}
+.page.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ── SECTION HEADER ── */
+.section-header{margin-bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.section-header-left h2{font-size:26px;font-weight:900;letter-spacing:-.03em;}
+.section-header-left p{color:var(--muted);font-size:12px;margin-top:4px;font-family:var(--font-mono);}
+.export-btn{
+  display:inline-flex;align-items:center;gap:7px;
+  background:var(--surface);border:1px solid var(--border2);
+  color:var(--green);font-family:var(--font-mono);font-size:11px;font-weight:700;
+  padding:8px 16px;border-radius:8px;cursor:pointer;transition:.2s;white-space:nowrap;
+}
+.export-btn:hover{background:rgba(0,229,160,.1);border-color:var(--accent);}
+
+/* ── STATUS STRIP ── */
+.status-strip{display:flex;gap:10px;margin-bottom:32px;overflow-x:auto;padding-bottom:4px;}
+.status-strip::-webkit-scrollbar{display:none;}
+.status-item{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 14px;flex-shrink:0;font-size:11px;font-weight:600;transition:.2s;}
+.status-item:hover{border-color:var(--border2);}
+.status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.status-dot.ok{background:var(--green);box-shadow:0 0 5px var(--green);}
+.status-dot.warn{background:var(--yellow);box-shadow:0 0 5px var(--yellow);}
+.status-dot.err{background:var(--red);box-shadow:0 0 5px var(--red);}
+.status-dot.info{background:var(--accent3);box-shadow:0 0 5px var(--accent3);}
+.status-label{color:var(--muted);font-family:var(--font-mono);font-size:9px;margin-top:1px;}
+
+/* ── KPI GRID ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-bottom:24px;}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;position:relative;overflow:hidden;transition:.25s;}
+.kpi-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--kpi-color,var(--accent));}
+.kpi-label{font-size:10px;color:var(--muted);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px;}
+.kpi-value{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.03em;}
+.kpi-unit{font-size:13px;color:var(--muted);margin-left:3px;font-weight:400;}
+.kpi-delta{display:inline-flex;align-items:center;gap:4px;margin-top:7px;font-size:10px;font-family:var(--font-mono);padding:2px 7px;border-radius:4px;}
+.kpi-delta.up{background:rgba(0,229,160,.12);color:var(--green);}
+.kpi-delta.down{background:rgba(255,77,109,.12);color:var(--red);}
+.kpi-delta.neutral{background:rgba(255,209,102,.1);color:var(--yellow);}
+
+/* ── GRID LAYOUTS ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-bottom:18px;}
+.grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:18px;margin-bottom:18px;}
+.grid-1-2{display:grid;grid-template-columns:1fr 2fr;gap:18px;margin-bottom:18px;}
+@media(max-width:960px){.grid-2,.grid-3,.grid-2-1,.grid-1-2{grid-template-columns:1fr;}}
+
+/* ── CARD ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:0;}
+.card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.card-header h3{font-size:13px;font-weight:700;letter-spacing:-.01em;}
+.card-tag{font-size:9px;font-family:var(--font-mono);color:var(--muted);background:var(--surface2);padding:3px 7px;border-radius:4px;border:1px solid var(--border);}
+.card-body{padding:18px;}
+
+/* ── TABLE ── */
+.data-table{width:100%;border-collapse:collapse;font-size:12px;}
+.data-table th{padding:9px 12px;text-align:left;font-size:9px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap;}
+.data-table td{padding:10px 12px;border-bottom:1px solid rgba(34,41,58,.4);color:var(--text);}
+.data-table tr:last-child td{border:none;}
+.data-table tr:hover td{background:var(--surface2);}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:9px;font-family:var(--font-mono);font-weight:700;}
+.badge-green{background:rgba(0,229,160,.15);color:var(--green);}
+.badge-red{background:rgba(255,77,109,.15);color:var(--red);}
+.badge-yellow{background:rgba(255,209,102,.12);color:var(--yellow);}
+.badge-blue{background:rgba(78,156,255,.12);color:var(--accent3);}
+.badge-purple{background:rgba(167,139,250,.12);color:var(--accent5);}
+
+/* ── CHARTS ── */
+.chart-wrap{position:relative;padding:16px;}
+.chart-wrap canvas{max-height:260px;}
+
+/* ── HEATMAP ── */
+.heatmap{display:grid;gap:3px;font-size:9px;font-family:var(--font-mono);}
+.hm-cell{padding:7px 3px;border-radius:5px;text-align:center;cursor:default;font-weight:700;transition:.2s;font-size:10px;}
+.hm-cell:hover{transform:scale(1.08);}
+.hm-header{color:var(--muted);font-weight:400;background:transparent!important;}
+
+/* ── INSIGHTS ── */
+.insight{display:flex;gap:10px;padding:12px;background:var(--surface2);border-radius:9px;margin-bottom:8px;border-left:3px solid var(--insight-color,var(--accent));}
+.insight-icon{font-size:16px;flex-shrink:0;}
+.insight-text{font-size:11px;line-height:1.6;color:var(--text);}
+.insight-text strong{color:var(--insight-color,var(--accent));}
+
+/* ── RELIABILITY BARS ── */
+.rel-bar-wrap{margin-bottom:13px;}
+.rel-bar-top{display:flex;justify-content:space-between;margin-bottom:4px;font-size:11px;}
+.rel-bar-name{font-weight:600;}
+.rel-bar-val{font-family:var(--font-mono);color:var(--muted);}
+.rel-bar-bg{height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+.rel-bar-fill{height:100%;border-radius:4px;transition:width 1s ease;}
+
+/* ── FORMULA BOX ── */
+.formula-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;font-family:var(--font-mono);font-size:11px;color:var(--accent);margin-bottom:16px;}
+.formula-box span{color:var(--muted);}
+
+/* ── METRIC BIG ── */
+.metric-big{text-align:center;padding:20px 14px;}
+.metric-big .val{font-size:44px;font-weight:800;font-family:var(--font-mono);letter-spacing:-.04em;}
+.metric-big .unit{font-size:15px;color:var(--muted);}
+.metric-big .lbl{font-size:10px;color:var(--muted);margin-top:5px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.1em;}
+.metric-big .sub{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5;max-width:150px;margin-inline:auto;}
+
+/* ── TIMELINE ── */
+.timeline{position:relative;padding-left:26px;}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--border);}
+.tl-item{position:relative;margin-bottom:18px;}
+.tl-dot{position:absolute;left:-22px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--tl-color,var(--muted));border:2px solid var(--bg);}
+.tl-item.done .tl-dot{background:var(--green);}
+.tl-item.active .tl-dot{background:var(--accent);box-shadow:0 0 0 4px rgba(0,229,160,.2);}
+.tl-date{font-size:9px;font-family:var(--font-mono);color:var(--muted);margin-bottom:2px;}
+.tl-title{font-size:13px;font-weight:700;}
+.tl-desc{font-size:10px;color:var(--muted);margin-top:2px;line-height:1.5;}
+
+/* ── QUICK ACTIONS ── */
+.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px;}
+@media(max-width:900px){.quick-grid{grid-template-columns:repeat(2,1fr);}}
+.quick-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:10px;}
+.quick-card:hover{border-color:var(--qc-color,var(--accent));transform:translateY(-2px);background:var(--surface2);}
+.quick-icon{font-size:18px;width:36px;height:36px;border-radius:7px;background:var(--qc-bg,rgba(0,229,160,.1));display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.quick-label{font-size:12px;font-weight:700;}
+.quick-sub{font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:1px;}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .25s ease;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;width:100%;max-width:580px;max-height:90vh;overflow-y:auto;transform:scale(.95) translateY(10px);transition:transform .25s ease;}
+.modal-overlay.open .modal{transform:scale(1) translateY(0);}
+.modal-header{padding:22px 26px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);z-index:2;}
+.modal-title{font-size:17px;font-weight:800;letter-spacing:-.02em;}
+.modal-close{width:30px;height:30px;border-radius:6px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:.2s;}
+.modal-close:hover{border-color:var(--red);color:var(--red);}
+.modal-body{padding:22px 26px;}
+.modal-footer{padding:16px 26px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;}
+
+/* forms */
+.form-group{margin-bottom:16px;}
+.form-label{display:block;font-size:10px;font-weight:700;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;}
+.form-required{color:var(--red);margin-left:2px;}
+.form-input,.form-select,.form-textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;color:var(--text);font-family:var(--font-head);font-size:12px;outline:none;transition:border-color .2s;appearance:none;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,229,160,.07);}
+.form-textarea{resize:vertical;min-height:80px;font-family:var(--font-mono);font-size:11px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-input::placeholder,.form-textarea::placeholder{color:var(--muted2);}
+.form-hint{font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:4px;}
+
+/* buttons */
+.btn{padding:9px 20px;border-radius:8px;font-family:var(--font-head);font-size:12px;font-weight:700;cursor:pointer;transition:.2s;border:none;}
+.btn-ghost{background:var(--surface2);border:1px solid var(--border2);color:var(--muted);}
+.btn-ghost:hover{border-color:var(--border);color:var(--text);}
+.btn-primary{background:var(--accent);color:#000;}
+.btn-primary:hover{background:#00c88c;transform:translateY(-1px);}
+.btn-blue{background:var(--accent3);color:#fff;}
+.btn-purple{background:var(--accent5);color:#fff;}
+.btn-warn{background:var(--accent2);color:#fff;}
+.btn-excel{background:rgba(0,229,160,.1);border:1px solid var(--accent);color:var(--accent);font-family:var(--font-mono);font-size:11px;}
+.btn-excel:hover{background:rgba(0,229,160,.2);}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:26px;right:26px;z-index:9999;background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:12px 18px;display:flex;align-items:center;gap:9px;font-size:12px;font-weight:700;box-shadow:0 8px 32px rgba(0,0,0,.4);transform:translateY(80px);opacity:0;transition:.35s cubic-bezier(.34,1.56,.64,1);pointer-events:none;max-width:320px;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast-icon{font-size:16px;flex-shrink:0;}
+.toast-text small{display:block;font-size:10px;font-weight:400;color:var(--muted);font-family:var(--font-mono);margin-top:1px;}
+
+/* ── INVENTORY TABLE ── */
+.inv-search{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:8px 12px;color:var(--text);font-family:var(--font-mono);font-size:12px;outline:none;margin-bottom:12px;}
+.inv-search:focus{border-color:var(--accent);}
+
+/* ── MACHINE LIST ── */
+.maq-item{display:flex;align-items:center;gap:12px;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;margin-bottom:7px;}
+
+/* ── REPUESTOS EN OT ── */
+.rep-list{display:flex;flex-direction:column;gap:7px;margin-top:8px;}
+.rep-item{display:flex;align-items:center;gap:9px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;}
+.rep-item-code{font-family:var(--font-mono);font-size:9px;color:var(--accent5);width:60px;flex-shrink:0;}
+.rep-item-name{flex:1;font-size:11px;font-weight:600;}
+.rep-item-qty{font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--accent);width:28px;text-align:center;}
+.rep-item-del{width:22px;height:22px;border-radius:5px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;transition:.15s;flex-shrink:0;}
+.rep-item-del:hover{border-color:var(--red);color:var(--red);background:rgba(255,77,109,.08);}
+.rep-add-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}
+.rep-add-row .form-select{flex:1;min-width:160px;}
+.rep-qty-input{width:70px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:9px 8px;color:var(--text);font-family:var(--font-mono);font-size:12px;text-align:center;outline:none;}
+.rep-qty-input:focus{border-color:var(--accent);}
+.btn-add-rep{background:rgba(0,229,160,.1);border:1px solid var(--accent);color:var(--accent);padding:9px 14px;border-radius:8px;font-family:var(--font-head);font-size:12px;font-weight:700;cursor:pointer;transition:.2s;white-space:nowrap;}
+.btn-add-rep:hover{background:rgba(0,229,160,.2);}
+.rep-cost-total{font-family:var(--font-mono);font-size:11px;color:var(--yellow);text-align:right;margin-top:6px;}
+.inv-edit-input{width:60px;background:var(--surface3);border:1px solid var(--border2);border-radius:5px;padding:4px 6px;color:var(--text);font-family:var(--font-mono);font-size:11px;text-align:center;outline:none;}
+.inv-edit-input:focus{border-color:var(--accent);}
+.btn-rep-ot{background:rgba(167,139,250,.1);border:1px solid var(--accent5);color:var(--accent5);padding:4px 10px;border-radius:6px;font-family:var(--font-mono);font-size:9px;font-weight:700;cursor:pointer;transition:.2s;white-space:nowrap;}
+.btn-rep-ot:hover{background:rgba(167,139,250,.2);}
+.ot-rep-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(167,139,250,.12);color:var(--accent5);border-radius:4px;padding:2px 6px;font-size:9px;font-family:var(--font-mono);cursor:pointer;}
+.ot-rep-badge:hover{background:rgba(167,139,250,.25);}
+@keyframes inv-flash{0%{background:rgba(255,209,102,.25);}100%{background:transparent;}}
+.inv-flash-row td{animation:inv-flash .9s ease;}
+
+/* ── MANO DE OBRA EN OT ── */
+.mo-item{display:flex;align-items:center;gap:9px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;}
+.mo-item-code{font-family:var(--font-mono);font-size:9px;color:var(--accent3);width:60px;flex-shrink:0;}
+.mo-item-name{flex:1;font-size:11px;font-weight:600;line-height:1.3;}
+.mo-item-hrs{font-family:var(--font-mono);font-size:11px;color:var(--accent);width:40px;text-align:center;flex-shrink:0;}
+.mo-hrs-input{width:52px;background:var(--surface3);border:1px solid var(--border2);border-radius:5px;padding:4px 6px;color:var(--text);font-family:var(--font-mono);font-size:11px;text-align:center;outline:none;}
+.mo-hrs-input:focus{border-color:var(--accent3);}
+.ot-mo-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(78,156,255,.12);color:var(--accent3);border-radius:4px;padding:2px 6px;font-size:9px;font-family:var(--font-mono);cursor:pointer;}
+.ot-mo-badge:hover{background:rgba(78,156,255,.25);}
+.btn-mo-ot{background:rgba(78,156,255,.1);border:1px solid var(--accent3);color:var(--accent3);padding:4px 10px;border-radius:6px;font-family:var(--font-mono);font-size:9px;font-weight:700;cursor:pointer;transition:.2s;white-space:nowrap;}
+.btn-mo-ot:hover{background:rgba(78,156,255,.2);}
+.mo-cat-badge{font-size:8px;font-family:var(--font-mono);padding:2px 6px;border-radius:3px;font-weight:700;flex-shrink:0;}
+.mo-cat-Mecánica{background:rgba(255,107,53,.12);color:#ff6b35;}
+.mo-cat-Eléctrica{background:rgba(255,209,102,.12);color:var(--yellow);}
+.mo-cat-Instrumentación{background:rgba(78,156,255,.12);color:var(--accent3);}
+.mo-cat-Hidráulica{background:rgba(0,229,160,.12);color:var(--green);}
+.mo-cat-Caldera{background:rgba(255,77,109,.12);color:var(--red);}
+.mo-cat-Supervisión{background:rgba(167,139,250,.12);color:var(--accent5);}
+@keyframes mo-flash{0%{background:rgba(78,156,255,.2);}100%{background:transparent;}}
+
+
+
+/* ── DOWNLOAD SECTION ── */
+.download-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:24px;}
+.dl-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;display:flex;flex-direction:column;gap:10px;transition:.2s;}
+.dl-card:hover{border-color:var(--accent);background:var(--surface2);}
+.dl-card-icon{font-size:24px;}
+.dl-card-title{font-size:13px;font-weight:700;}
+.dl-card-desc{font-size:10px;color:var(--muted);font-family:var(--font-mono);line-height:1.5;}
+
+/* ── ANIMATIONS ── */
+@keyframes slideUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:none;}}
+.kpi-card{animation:slideUp .4s ease both;}
+.kpi-card:nth-child(1){animation-delay:.05s;}
+.kpi-card:nth-child(2){animation-delay:.1s;}
+.kpi-card:nth-child(3){animation-delay:.15s;}
+.kpi-card:nth-child(4){animation-delay:.2s;}
+.kpi-card:nth-child(5){animation-delay:.25s;}
+.kpi-card:nth-child(6){animation-delay:.3s;}
+
+/* divider */
+.divider{height:1px;background:var(--border);margin:20px 0;}
+
+/* ── AUTO-UPDATE SYSTEM ── */
+.live-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:7px;padding:5px 10px;font-family:var(--font-mono);
+  font-size:10px;cursor:pointer;transition:.2s;position:relative;
+}
+.live-badge:hover{border-color:var(--accent);}
+.live-badge.active{border-color:rgba(0,229,160,.4);background:rgba(0,229,160,.05);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;}
+.live-dot.on{background:var(--green);box-shadow:0 0 6px var(--green);animation:livepulse 1.5s ease-in-out infinite;}
+.live-dot.syncing{background:var(--yellow);box-shadow:0 0 6px var(--yellow);animation:livepulse .7s ease-in-out infinite;}
+@keyframes livepulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(1.3);}}
+
+.autoupdate-panel{
+  position:fixed;bottom:20px;right:20px;width:320px;
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--radius);z-index:500;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);
+  transition:transform .3s ease, opacity .3s ease;
+}
+.autoupdate-panel.hidden{transform:translateY(10px);opacity:0;pointer-events:none;}
+.aup-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.aup-title{font-size:12px;font-weight:700;}
+.aup-close{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;line-height:1;transition:.2s;}
+.aup-close:hover{color:var(--text);}
+.aup-body{padding:14px 16px;}
+.version-tabs{display:flex;gap:6px;margin-bottom:14px;}
+.ver-btn{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--muted);
+  font-family:var(--font-mono);font-size:10px;font-weight:700;padding:6px 4px;
+  border-radius:6px;cursor:pointer;transition:.2s;text-align:center;}
+.ver-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,229,160,.08);}
+.ver-desc{font-size:10px;color:var(--muted);font-family:var(--font-mono);margin-bottom:12px;line-height:1.6;min-height:42px;}
+.aup-controls{display:flex;gap:8px;margin-bottom:12px;}
+.aup-btn{flex:1;padding:7px 10px;border-radius:6px;font-family:var(--font-mono);font-size:10px;font-weight:700;cursor:pointer;border:1px solid;transition:.2s;}
+.aup-btn-start{background:rgba(0,229,160,.1);border-color:var(--accent);color:var(--accent);}
+.aup-btn-start:hover{background:rgba(0,229,160,.2);}
+.aup-btn-stop{background:rgba(255,77,109,.08);border-color:var(--red);color:var(--red);}
+.aup-btn-stop:hover{background:rgba(255,77,109,.18);}
+.aup-interval{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.aup-interval label{font-size:10px;color:var(--muted);font-family:var(--font-mono);white-space:nowrap;}
+.aup-interval input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);
+  border-radius:5px;padding:4px 8px;font-family:var(--font-mono);font-size:11px;}
+.aup-log{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px;max-height:120px;overflow-y:auto;font-family:var(--font-mono);font-size:9px;}
+.aup-log::-webkit-scrollbar{width:3px;}
+.aup-log::-webkit-scrollbar-thumb{background:var(--border2);}
+.log-entry{padding:3px 0;border-bottom:1px solid rgba(34,41,58,.5);color:var(--muted);display:flex;gap:6px;}
+.log-entry:last-child{border:none;}
+.log-time{color:var(--muted2);flex-shrink:0;}
+.log-event{color:var(--green);}
+.log-event.warn{color:var(--yellow);}
+.log-event.info{color:var(--accent3);}
+
+/* KPI flash animation when updated */
+@keyframes kpiFlash{
+  0%{box-shadow:0 0 0 0 rgba(0,229,160,0);border-color:var(--border);}
+  30%{box-shadow:0 0 0 4px rgba(0,229,160,.25);border-color:var(--accent);}
+  100%{box-shadow:0 0 0 0 rgba(0,229,160,0);border-color:var(--border);}
+}
+.kpi-flash{animation:kpiFlash .8s ease-out;}
+
+/* counter animation */
+.counting{
+  display:inline-block;
+  transition:opacity .2s;
+}
+</style>
+</head>
+<body>
+
+<!-- ══ NAV ══ -->
+<nav>
+  <div class="nav-left">
+    <div class="nav-badge">CMMS</div>
+    <div class="nav-title-block">
+      <div class="t">Sistema de Información de Mantenimiento</div>
+      <div class="s">Electiva Profundización I · Universidad ECCI · 2026-1</div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="showPage('inicio',this)">🏠 Inicio</button>
+    <button class="tab-btn" onclick="showPage('dashboard',this)">📊 Dashboard</button>
+    <button class="tab-btn" onclick="showPage('confiabilidad',this)">📈 Confiabilidad</button>
+    <button class="tab-btn" onclick="showPage('ordenes',this)">🔧 Órdenes</button>
+    <button class="tab-btn" onclick="showPage('equipos',this)">⚙️ Equipos</button>
+    <button class="tab-btn" onclick="showPage('inventario',this)">📦 Inventario</button>
+    <button class="tab-btn" onclick="showPage('fases',this)">📅 Fases</button>
+    <button class="tab-btn" onclick="showPage('descargas',this)">⬇️ Descargas</button>
+  </div>
+  <div class="nav-right">
+    <div class="live-badge active" id="liveBadge" onclick="toggleAUPanel()" title="Panel de Auto-Actualización">
+      <div class="live-dot on" id="liveDot"></div>
+      <span id="liveLabel" style="color:var(--green)">LIVE</span>
+      <span id="liveTime" style="color:var(--muted)">· hace 0s</span>
+    </div>
+    <div class="nav-status">
+      <div class="online-dot"></div>
+      <span style="font-family:var(--font-mono);font-size:9px;color:var(--green)">EN LÍNEA</span>
+    </div>
+    <div class="nav-time" id="clock">--:--:--</div>
+    <div class="nav-user">
+      <div class="avatar">JD</div>
+      Jefe de Planta
+    </div>
+  </div>
+</nav>
+
+<main>
+
+<!-- ══════════════════════ INICIO ══════════════════════ -->
+<div id="page-inicio" class="page active">
+
+  <!-- Hero -->
+  <div style="margin-bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;animation:slideUp .5s ease both;">
+    <div>
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:.15em;margin-bottom:10px;display:flex;align-items:center;gap:8px;"><span style="display:block;width:22px;height:2px;background:var(--accent)"></span>Pantalla Principal</div>
+      <h1 style="font-size:clamp(28px,4vw,48px);font-weight:900;letter-spacing:-.04em;line-height:1.05;margin-bottom:8px;">Centro de Control<br><span style="color:var(--accent)">de Mantenimiento</span></h1>
+      <p style="font-size:12px;color:var(--muted);font-family:var(--font-mono);line-height:1.7;">Gestión unificada · Órdenes · Inventario · Maquinaria · Informes · Exportación</p>
+    </div>
+    <div style="display:flex;gap:14px;flex-shrink:0;flex-wrap:wrap;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;text-align:center;min-width:90px;">
+        <div style="font-size:22px;font-weight:800;color:var(--green)" id="hero-disp">89.4<span style="font-size:12px;color:var(--muted)">%</span></div>
+        <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;margin-top:2px;">Disponibilidad</div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;text-align:center;min-width:90px;">
+        <div style="font-size:22px;font-weight:800;color:var(--yellow)" id="hero-ot-activas">14</div>
+        <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;margin-top:2px;">OT Activas</div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;text-align:center;min-width:90px;">
+        <div style="font-size:22px;font-weight:800;color:var(--accent3)">5/7</div>
+        <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;margin-top:2px;">Equipos OK</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status strip -->
+  <div class="status-strip" style="animation:slideUp .5s .1s ease both;">
+    <div class="status-item"><div class="status-dot ok"></div><div><div>Turbina T-01</div><div class="status-label">OPERATIVO · 96.1%</div></div></div>
+    <div class="status-item"><div class="status-dot warn"></div><div><div>Bomba P-204</div><div class="status-label">EN REVISIÓN · 78.3%</div></div></div>
+    <div class="status-item"><div class="status-dot err"></div><div><div>Compresor C-101</div><div class="status-label">MANT · MTTR 7.1h</div></div></div>
+    <div class="status-item"><div class="status-dot ok"></div><div><div>Motor M-302</div><div class="status-label">OPERATIVO · 88.2%</div></div></div>
+    <div class="status-item"><div class="status-dot ok"></div><div><div>Caldera CA-02</div><div class="status-label">OPERATIVO · 85.2%</div></div></div>
+    <div class="status-item"><div class="status-dot err"></div><div><div>Banda BT-55</div><div class="status-label">FUERA SERVICIO · 78.6%</div></div></div>
+    <div class="status-item"><div class="status-dot warn"></div><div><div>Rodamientos SKF</div><div class="status-label">STOCK MÍNIMO · 2 un.</div></div></div>
+    <div class="status-item"><div class="status-dot info"></div><div><div>Servidor CMMS</div><div class="status-label">ACTIVO · 99.8% uptime</div></div></div>
+    <div class="status-item"><div class="status-dot ok"></div><div><div>Técnicos Activos</div><div class="status-label">6 / 8 en turno</div></div></div>
+    <div class="status-item" id="strip-ot-item"><div class="status-dot warn" id="strip-ot-dot"></div><div><div>OTs Activas</div><div class="status-label" id="strip-ot-activas">14 activas</div></div></div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div style="font-family:var(--font-mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.15em;margin-bottom:12px;display:flex;align-items:center;gap:10px;"><span style="flex:1;height:1px;background:var(--border)"></span>// Acciones Rápidas<span style="flex:1;height:1px;background:var(--border)"></span></div>
+  <div class="quick-grid">
+    <div class="quick-card" style="--qc-color:var(--accent);--qc-bg:rgba(0,229,160,.1)" onclick="openModal('ot-correctivo')">
+      <div class="quick-icon">🔧</div>
+      <div><div class="quick-label">Nueva OT Correctiva</div><div class="quick-sub">Registrar falla urgente</div></div>
+    </div>
+    <div class="quick-card" style="--qc-color:var(--accent3);--qc-bg:rgba(78,156,255,.1)" onclick="openModal('ot-prev')">
+      <div class="quick-icon">🗓️</div>
+      <div><div class="quick-label">OT Preventiva</div><div class="quick-sub">Programar mantenimiento</div></div>
+    </div>
+    <div class="quick-card" style="--qc-color:var(--yellow);--qc-bg:rgba(255,209,102,.1)" onclick="openModal('maquinas')">
+      <div class="quick-icon">⚙️</div>
+      <div><div class="quick-label">Ver Maquinaria</div><div class="quick-sub">Estado de equipos</div></div>
+    </div>
+    <div class="quick-card" style="--qc-color:var(--accent5);--qc-bg:rgba(167,139,250,.1)" onclick="openModal('informes')">
+      <div class="quick-icon">📋</div>
+      <div><div class="quick-label">Generar Informe</div><div class="quick-sub">Reporte ejecutivo</div></div>
+    </div>
+  </div>
+
+  <!-- Modules grid -->
+  <div style="font-family:var(--font-mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.15em;margin-bottom:16px;display:flex;align-items:center;gap:10px;"><span style="flex:1;height:1px;background:var(--border)"></span>// Módulos del Sistema<span style="flex:1;height:1px;background:var(--border)"></span></div>
+  <div class="grid-2">
+    <!-- Órdenes -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:.25s;position:relative;" onmouseover="this.style.transform='translateY(-4px)';this.style.borderColor='var(--accent)'" onmouseout="this.style.transform='';this.style.borderColor='var(--border)'" onclick="showPage('ordenes',null)">
+      <div style="height:3px;background:var(--accent)"></div>
+      <div style="padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+          <div style="width:48px;height:48px;border-radius:10px;background:rgba(0,229,160,.1);border:1px solid rgba(0,229,160,.2);display:flex;align-items:center;justify-content:center;font-size:22px;">🔧</div>
+          <span style="color:var(--muted);font-size:14px;">↗</span>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--accent);text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px;">// Módulo 2</div>
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;">Órdenes de Trabajo</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);line-height:1.7;margin-bottom:16px;">Gestión completa de OT · Correctivo · Preventivo · Predictivo</div>
+        <div style="display:flex;gap:10px;margin-bottom:16px;">
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--accent)">47</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Cerradas</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--yellow)">11</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">En Proceso</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--red)">3</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Críticas</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="event.stopPropagation();openModal('ot-correctivo')">+ Nueva OT</button>
+          <button class="btn btn-ghost" onclick="event.stopPropagation();showPage('ordenes',null)">Ver todas →</button>
+          <button class="btn btn-excel" onclick="event.stopPropagation();exportExcel('ordenes')">⬇ Excel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Equipos -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:.25s;position:relative;" onmouseover="this.style.transform='translateY(-4px)';this.style.borderColor='var(--accent3)'" onmouseout="this.style.transform='';this.style.borderColor='var(--border)'" onclick="showPage('equipos',null)">
+      <div style="height:3px;background:var(--accent3)"></div>
+      <div style="padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+          <div style="width:48px;height:48px;border-radius:10px;background:rgba(78,156,255,.1);border:1px solid rgba(78,156,255,.2);display:flex;align-items:center;justify-content:center;font-size:22px;">⚙️</div>
+          <span style="color:var(--muted);font-size:14px;">↗</span>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--accent3);text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px;">// Módulo 1</div>
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;">Administración de Equipos</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);line-height:1.7;margin-bottom:16px;">Inventario · Criticidad · Estado · Instalación · MTTR / MTTF</div>
+        <div style="display:flex;gap:10px;margin-bottom:16px;">
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--green)">5</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Operativos</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--yellow)">1</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Mantto.</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--red)">1</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Fuera Serv.</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-blue" onclick="event.stopPropagation();showPage('equipos',null)">Ver inventario →</button>
+          <button class="btn btn-excel" onclick="event.stopPropagation();exportExcel('equipos')">⬇ Excel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confiabilidad -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:.25s;" onmouseover="this.style.transform='translateY(-4px)';this.style.borderColor='var(--yellow)'" onmouseout="this.style.transform='';this.style.borderColor='var(--border)'" onclick="showPage('confiabilidad',null)">
+      <div style="height:3px;background:var(--yellow)"></div>
+      <div style="padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+          <div style="width:48px;height:48px;border-radius:10px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.2);display:flex;align-items:center;justify-content:center;font-size:22px;">📈</div>
+          <span style="color:var(--muted);font-size:14px;">↗</span>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--yellow);text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px;">// KPIs Confiabilidad</div>
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;">Indicadores KPI</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);line-height:1.7;margin-bottom:16px;">MTTR · MTTF · Disponibilidad calculada · Gráficas analíticas</div>
+        <div style="display:flex;gap:10px;margin-bottom:16px;">
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--accent3)">4.2h</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">MTTR</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--yellow)">34.6h</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">MTTF</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--green)">89.4%</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Disp.</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" style="background:var(--yellow);color:#000;" onclick="event.stopPropagation();showPage('confiabilidad',null)">Ver análisis →</button>
+          <button class="btn btn-excel" onclick="event.stopPropagation();exportExcel('confiabilidad')">⬇ Excel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventario -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:.25s;" onmouseover="this.style.transform='translateY(-4px)';this.style.borderColor='var(--accent5)'" onmouseout="this.style.transform='';this.style.borderColor='var(--border)'" onclick="showPage('inventario',null)">
+      <div style="height:3px;background:var(--accent5)"></div>
+      <div style="padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+          <div style="width:48px;height:48px;border-radius:10px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.2);display:flex;align-items:center;justify-content:center;font-size:22px;">📦</div>
+          <span style="color:var(--muted);font-size:14px;">↗</span>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--accent5);text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px;">// Módulo 4</div>
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px;">Inventario de Repuestos</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);line-height:1.7;margin-bottom:16px;">Stock · Consumo · Costo · Mínimos de seguridad</div>
+        <div style="display:flex;gap:10px;margin-bottom:16px;">
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--accent5)">12</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Referencias</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--red)">3</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Stock Bajo</div>
+          </div>
+          <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;text-align:center;">
+            <div style="font-size:18px;font-weight:800;color:var(--yellow)">$4.7M</div>
+            <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;">Costo</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-purple" onclick="event.stopPropagation();showPage('inventario',null)">Ver inventario →</button>
+          <button class="btn btn-excel" onclick="event.stopPropagation();exportExcel('inventario')">⬇ Excel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alerts / Activity -->
+  <div class="grid-2" style="margin-top:6px;">
+    <div class="card">
+      <div class="card-header"><h3>🚨 Alertas Activas</h3><span class="card-tag">4 alertas</span></div>
+      <div>
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(34,41,58,.4);cursor:pointer;transition:.15s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+          <div style="width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 5px var(--red);flex-shrink:0;margin-top:5px;"></div>
+          <div style="flex:1;"><div style="font-size:11px;font-weight:700;margin-bottom:2px;">Compresor C-101 — MTTR elevado</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);line-height:1.5;">7.1h vs meta 4h — 69% sobre el límite</div></div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted2);flex-shrink:0;margin-top:3px;">hace 2h</div>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(34,41,58,.4);cursor:pointer;transition:.15s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+          <div style="width:7px;height:7px;border-radius:50%;background:var(--yellow);box-shadow:0 0 5px var(--yellow);flex-shrink:0;margin-top:5px;"></div>
+          <div style="flex:1;"><div style="font-size:11px;font-weight:700;margin-bottom:2px;">Bomba P-204 — Tendencia decreciente</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);line-height:1.5;">−5.2% disponibilidad en 3 meses</div></div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted2);flex-shrink:0;margin-top:3px;">ayer</div>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(34,41,58,.4);cursor:pointer;transition:.15s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+          <div style="width:7px;height:7px;border-radius:50%;background:var(--yellow);box-shadow:0 0 5px var(--yellow);flex-shrink:0;margin-top:5px;"></div>
+          <div style="flex:1;"><div style="font-size:11px;font-weight:700;margin-bottom:2px;">Rodamientos SKF — Stock mínimo</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);line-height:1.5;">2 unidades restantes — generar OC</div></div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted2);flex-shrink:0;margin-top:3px;">hoy</div>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 16px;cursor:pointer;transition:.15s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+          <div style="width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 5px var(--red);flex-shrink:0;margin-top:5px;"></div>
+          <div style="flex:1;"><div style="font-size:11px;font-weight:700;margin-bottom:2px;">14 OT pendientes — 3 críticas</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);line-height:1.5;">Reasignar técnicos esta semana</div></div>
+          <div style="font-size:9px;font-family:var(--font-mono);color:var(--muted2);flex-shrink:0;margin-top:3px;">hoy</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3>📝 Actividad Reciente</h3></div>
+      <div>
+        <div style="display:flex;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(34,41,58,.4);">
+          <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;flex-shrink:0;">JP</div>
+          <div><div style="font-size:11px;line-height:1.5;"><b>J. Pérez</b> cerró OT-0041 en Compresor C-101</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:1px;">hace 30 min · Cambio rodamiento</div></div>
+        </div>
+        <div style="display:flex;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(34,41,58,.4);">
+          <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent3),var(--accent5));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;">MT</div>
+          <div><div style="font-size:11px;line-height:1.5;"><b>M. Torres</b> abrió OT-0054 en Banda BT-55</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:1px;">hace 1h · Rodillo dañado</div></div>
+        </div>
+        <div style="display:flex;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(34,41,58,.4);">
+          <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--yellow),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;flex-shrink:0;">AG</div>
+          <div><div style="font-size:11px;line-height:1.5;"><b>A. Gómez</b> actualizó stock de filtros HEPA</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:1px;">hace 2h · +10 unidades recibidas</div></div>
+        </div>
+        <div style="display:flex;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(34,41,58,.4);">
+          <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--red),var(--accent5));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;">CR</div>
+          <div><div style="font-size:11px;line-height:1.5;"><b>C. Ríos</b> abrió OT-0045 en Caldera CA-02</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:1px;">hace 3h · Fuga de vapor</div></div>
+        </div>
+        <div style="display:flex;gap:12px;padding:11px 16px;">
+          <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--yellow));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;flex-shrink:0;">JP</div>
+          <div><div style="font-size:11px;line-height:1.5;"><b>J. Pérez</b> cerró OT-0053 en Agitador AG-07</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:1px;">ayer · Revisión protección motor</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ DASHBOARD ══════════════════════ -->
+<div id="page-dashboard" class="page">
+  <div class="section-header">
+    <div class="section-header-left">
+      <h2>Resumen Ejecutivo</h2>
+      <p>Planta Hipotética · Indicadores clave de mantenimiento · Abril 2026</p>
+    </div>
+    <button class="export-btn" onclick="exportExcel('dashboard')">⬇ Exportar KPIs Excel</button>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:#00e5a0"><div class="kpi-label">Disponibilidad</div><div class="kpi-value"><span id="kpi-disp">89.4</span><span class="kpi-unit">%</span></div><div class="kpi-delta up">↑ +2.1% vs mes ant.</div></div>
+    <div class="kpi-card" style="--kpi-color:#4e9cff"><div class="kpi-label">MTTR Promedio</div><div class="kpi-value"><span id="kpi-mttr">4.2</span><span class="kpi-unit">h</span></div><div class="kpi-delta up">↓ −0.8h mejor</div></div>
+    <div class="kpi-card" style="--kpi-color:#ffd166"><div class="kpi-label">MTTF Promedio</div><div class="kpi-value">34.6<span class="kpi-unit">h</span></div><div class="kpi-delta up">↑ +3.2h vs meta</div></div>
+    <div class="kpi-card" style="--kpi-color:#ff6b35"><div class="kpi-label">% Cumpl. OT</div><div class="kpi-value"><span id="kpi-cumpl">82.3</span><span class="kpi-unit">%</span></div><div class="kpi-delta neutral">→ Meta: 90%</div></div>
+    <div class="kpi-card" style="--kpi-color:#ff4d6d"><div class="kpi-label">OT Abiertas</div><div class="kpi-value"><span id="kpi-abiertas">14</span><span class="kpi-unit">OT</span></div><div class="kpi-delta down">↑ +3 críticas</div></div>
+    <div class="kpi-card" style="--kpi-color:#a78bfa"><div class="kpi-label">Costo Repuestos</div><div class="kpi-value">$4.7<span class="kpi-unit">M</span></div><div class="kpi-delta neutral">→ Ppto: $5.0M</div></div>
+  </div>
+  <div class="grid-2-1">
+    <div class="card"><div class="card-header"><h3>📈 Disponibilidad Mensual por Equipo</h3><span class="card-tag">FY2025–2026</span></div><div class="chart-wrap"><canvas id="trendChart"></canvas></div></div>
+    <div class="card"><div class="card-header"><h3>🔍 Hallazgos</h3></div>
+      <div class="card-body">
+        <div class="insight" style="--insight-color:#ff4d6d"><span class="insight-icon">🚨</span><div class="insight-text"><strong>Compresor C-101</strong> — MTTR 7.1h, 69% sobre meta. Revisar causa raíz.</div></div>
+        <div class="insight" style="--insight-color:#ffd166"><span class="insight-icon">⚠️</span><div class="insight-text"><strong>Bomba P-204</strong> — tendencia decreciente −5.2% en 3 meses.</div></div>
+        <div class="insight" style="--insight-color:#00e5a0"><span class="insight-icon">✅</span><div class="insight-text"><strong>Turbina T-01</strong> supera meta de disponibilidad con 96.1%.</div></div>
+        <div class="insight" style="--insight-color:#4e9cff"><span class="insight-icon">💡</span><div class="insight-text"><strong>14 OT pendientes</strong>: 3 críticas (prioridad 1). Reasignar técnicos.</div></div>
+        <div class="insight" style="--insight-color:#a78bfa"><span class="insight-icon">📦</span><div class="insight-text">Stock de <strong>rodamientos SKF</strong> en nivel mínimo (2 un.). Generar OC.</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-header"><h3>📊 Disponibilidad por Equipo (Promedio)</h3></div><div class="chart-wrap"><canvas id="barChart"></canvas></div></div>
+    <div class="card"><div class="card-header"><h3>🔥 Mapa de Calor · Disponibilidad % × Mes</h3></div><div class="card-body" id="heatmapContainer" style="padding:10px;"></div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════ CONFIABILIDAD ══════════════════════ -->
+<div id="page-confiabilidad" class="page">
+  <div class="section-header">
+    <div class="section-header-left"><h2>Indicadores de Confiabilidad</h2><p>MTTR · MTTF · Disponibilidad calculada · Datos hipotéticos</p></div>
+    <button class="export-btn" onclick="exportExcel('confiabilidad')">⬇ Exportar Confiabilidad Excel</button>
+  </div>
+  <div class="formula-box"><span>// Fórmulas base</span><br>Disponibilidad (%) = MTTF / (MTTF + MTTR) × 100 &nbsp;|&nbsp; MTTR = T. Rep / N° Fallas &nbsp;|&nbsp; MTTF = T. Op / N° Fallas</div>
+  <div class="grid-3" style="margin-bottom:18px;">
+    <div class="card"><div class="metric-big"><div class="val" style="color:var(--accent3)">4.2<span style="font-size:18px;color:var(--muted)">h</span></div><div class="lbl">MTTR Global</div><div class="sub">Promedio flota completa</div></div></div>
+    <div class="card"><div class="metric-big"><div class="val" style="color:var(--yellow)">34.6<span style="font-size:18px;color:var(--muted)">h</span></div><div class="lbl">MTTF Global</div><div class="sub">Promedio flota completa</div></div></div>
+    <div class="card"><div class="metric-big"><div class="val" style="color:var(--green)">89.4<span style="font-size:18px;color:var(--muted)">%</span></div><div class="lbl">Disponibilidad</div><div class="sub">MTTF/(MTTF+MTTR) · Meta: 92%</div></div></div>
+  </div>
+  <div class="card" style="margin-bottom:18px;"><div class="card-header"><h3>📋 MTTR & MTTF por Equipo</h3><span class="card-tag">ABR 2026</span></div><div style="overflow-x:auto;"><table class="data-table" id="reliabilityTable"></table></div></div>
+  <div class="grid-2">
+    <div class="card"><div class="card-header"><h3>📉 MTTR por Equipo (h)</h3><span class="card-tag">Meta ≤ 4h</span></div><div class="chart-wrap"><canvas id="mttrChart"></canvas></div></div>
+    <div class="card"><div class="card-header"><h3>📈 MTTF por Equipo (h)</h3><span class="card-tag">Meta ≥ 30h</span></div><div class="chart-wrap"><canvas id="mttfChart"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-bottom:18px;"><div class="card-header"><h3>🎯 Disponibilidad Calculada por Equipo</h3><span class="card-tag">Línea roja = meta 92%</span></div><div class="chart-wrap"><canvas id="dispChart"></canvas></div></div>
+  <div class="card"><div class="card-header"><h3>📊 Barras de Confiabilidad</h3></div><div class="card-body" id="relBarsContainer"></div></div>
+</div>
+
+<!-- ══════════════════════ ÓRDENES ══════════════════════ -->
+<div id="page-ordenes" class="page">
+  <div class="section-header">
+    <div class="section-header-left"><h2>Órdenes de Trabajo</h2><p>Registro completo · Correctivo · Preventivo · Predictivo</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="export-btn" onclick="exportExcel('ordenes')">⬇ Exportar OTs Excel</button>
+      <button class="btn btn-primary" onclick="openModal('ot-correctivo')">+ Nueva OT</button>
+    </div>
+  </div>
+  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
+    <div class="kpi-card" style="--kpi-color:#00e5a0"><div class="kpi-label">OT Cerradas</div><div class="kpi-value"><span id="kpi-cerradas">47</span></div><div class="kpi-delta up">↑ Este mes</div></div>
+    <div class="kpi-card" style="--kpi-color:#ffd166"><div class="kpi-label">OT En Proceso</div><div class="kpi-value"><span id="kpi-enproceso">11</span></div><div class="kpi-delta neutral">→ Prog. esta sem.</div></div>
+    <div class="kpi-card" style="--kpi-color:#ff4d6d"><div class="kpi-label">OT Críticas Abiertas</div><div class="kpi-value">3</div><div class="kpi-delta down">↑ Requiere acción</div></div>
+    <div class="kpi-card" style="--kpi-color:#4e9cff"><div class="kpi-label">% Cumplimiento</div><div class="kpi-value">82.3<span class="kpi-unit">%</span></div><div class="kpi-delta neutral">→ Meta 90%</div></div>
+  </div>
+  <div class="grid-2" style="margin-bottom:18px;">
+    <div class="card"><div class="card-header"><h3>🍩 Tipos de Mantenimiento</h3></div><div class="chart-wrap"><canvas id="tipoOTChart"></canvas></div></div>
+    <div class="card"><div class="card-header"><h3>📅 Cumplimiento Mensual OT</h3></div><div class="chart-wrap"><canvas id="cumplOTChart"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-header"><h3>📋 Registro de Órdenes de Trabajo</h3><span class="card-tag">Últimas 15 OT</span></div><div style="overflow-x:auto;"><table class="data-table" id="otTable"></table></div></div>
+</div>
+
+<!-- ══════════════════════ EQUIPOS ══════════════════════ -->
+<div id="page-equipos" class="page">
+  <div class="section-header">
+    <div class="section-header-left"><h2>Administración de Equipos</h2><p>Inventario, criticidad y estado · Módulo 1</p></div>
+    <button class="export-btn" onclick="exportExcel('equipos')">⬇ Exportar Equipos Excel</button>
+  </div>
+  <div class="grid-2" style="margin-bottom:18px;">
+    <div class="card"><div class="card-header"><h3>🏭 Equipos por Criticidad</h3></div><div class="chart-wrap"><canvas id="criticidadChart"></canvas></div></div>
+    <div class="card"><div class="card-header"><h3>⚙️ Estado Operativo de la Flota</h3></div><div class="chart-wrap"><canvas id="estadoChart"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-header"><h3>📋 Inventario de Equipos</h3><span class="card-tag">Módulo 1</span></div><div style="overflow-x:auto;"><table class="data-table" id="equiposTable"></table></div></div>
+</div>
+
+<!-- ══════════════════════ INVENTARIO ══════════════════════ -->
+<div id="page-inventario" class="page">
+  <div class="section-header">
+    <div class="section-header-left"><h2>Inventario de Repuestos</h2><p>Control de materiales · Stock · Consumo · Costos · Módulo 4</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-purple" onclick="showPage('ordenes',null)" style="font-size:11px;">🔩 Cargar a OT</button>
+      <button class="export-btn" onclick="exportExcel('inventario')">⬇ Exportar Inventario Excel</button>
+    </div>
+  </div>
+  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
+    <div class="kpi-card" style="--kpi-color:#a78bfa"><div class="kpi-label">Referencias</div><div class="kpi-value">12</div><div class="kpi-delta neutral">→ Activas</div></div>
+    <div class="kpi-card" style="--kpi-color:#ff4d6d"><div class="kpi-label">Stock Bajo</div><div class="kpi-value">3</div><div class="kpi-delta down">↑ Reponer</div></div>
+    <div class="kpi-card" style="--kpi-color:#ffd166"><div class="kpi-label">Costo Total</div><div class="kpi-value">$4.7<span class="kpi-unit">M</span></div><div class="kpi-delta neutral">→ Ppto $5.0M</div></div>
+    <div class="kpi-card" style="--kpi-color:#00e5a0"><div class="kpi-label">Consumo Mes</div><div class="kpi-value">$0.8<span class="kpi-unit">M</span></div><div class="kpi-delta up">↓ −12% vs ant.</div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3>🔍 Inventario de Repuestos</h3><span class="card-tag">Módulo 4</span></div>
+    <div style="padding:14px 16px 6px;"><input class="inv-search" placeholder="🔍 Buscar repuesto, código o ubicación..." oninput="filterInv(this.value)"></div>
+    <div style="overflow-x:auto;">
+      <table class="data-table" id="invTable">
+        <thead><tr><th>Código</th><th>Repuesto</th><th>Categoría</th><th>Stock</th><th>Mínimo</th><th>Consumo/Mes</th><th>Costo Unit.</th><th>Costo Total</th><th>Ubicación</th><th>Estado</th></tr></thead>
+        <tbody id="inv-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ FASES ══════════════════════ -->
+<div id="page-fases" class="page">
+  <div class="section-header"><div class="section-header-left"><h2>Plan de Trabajo · Fases del Proyecto</h2><p>Actividad Final · Prof. María Andrea Ramírez Morales</p></div></div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><h3>📅 Cronograma de Fases</h3></div>
+      <div class="card-body">
+        <div class="timeline">
+          <div class="tl-item done"><div class="tl-dot"></div><div class="tl-date">JUE 23-ABR-2026 · ✓ Completada</div><div class="tl-title">Fase 1 · Definición del Sistema</div><div class="tl-desc">Objetivo, problemas a resolver, usuarios (técnico, planner, jefe).</div></div>
+          <div class="tl-item active"><div class="tl-dot"></div><div class="tl-date">SEM 28–30 ABR 2026 · En curso</div><div class="tl-title">Fase 2 · Diseño de Módulos (Excel)</div><div class="tl-desc">Equipos · OT · Personal · Materiales · Control de actividades.</div></div>
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-date">SEM 5–7 MAY 2026</div><div class="tl-title">Fase 3 · Integración del Sistema</div><div class="tl-desc">Relacionar tablas: OT↔Equipos · Técnicos asignados · Consumo.</div></div>
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-date">SEM 12–14 MAY 2026</div><div class="tl-title">Fase 4 · Indicadores KPI</div><div class="tl-desc">% Cumplimiento OT · MTTR · Disponibilidad. Dashboard visual.</div></div>
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-date">SEM 26–28 MAY 2026</div><div class="tl-title">Fase 5 · Análisis y Sustentación</div><div class="tl-desc">Problemas resueltos · Decisiones · Limitaciones · Mejoras.</div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-header"><h3>🎯 Criterios de Evaluación</h3><span class="card-tag">100%</span></div>
+        <div class="card-body" id="evalBars"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>📦 Módulos del Sistema</h3></div>
+        <div class="card-body" style="display:grid;gap:8px;">
+          <div style="display:flex;gap:9px;align-items:center;padding:9px;background:var(--surface2);border-radius:7px;border:1px solid var(--border);"><span style="font-size:18px;">⚙️</span><div><div style="font-size:12px;font-weight:700;">Módulo 1 · Equipos</div><div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);">ID · Equipo · Ubicación · Estado · F. instalación · Criticidad</div></div></div>
+          <div style="display:flex;gap:9px;align-items:center;padding:9px;background:var(--surface2);border-radius:7px;border:1px solid var(--border);"><span style="font-size:18px;">📋</span><div><div style="font-size:12px;font-weight:700;">Módulo 2 · Órdenes de Trabajo</div><div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);">ID OT · Equipo · Fecha · Tipo · Falla · Técnico · Tiempo · Estado</div></div></div>
+          <div style="display:flex;gap:9px;align-items:center;padding:9px;background:var(--surface2);border-radius:7px;border:1px solid var(--border);"><span style="font-size:18px;">👷</span><div><div style="font-size:12px;font-weight:700;">Módulo 3 · Personal</div><div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);">ID · Nombre · Especialidad · Turno · Experiencia</div></div></div>
+          <div style="display:flex;gap:9px;align-items:center;padding:9px;background:var(--surface2);border-radius:7px;border:1px solid var(--border);"><span style="font-size:18px;">🔩</span><div><div style="font-size:12px;font-weight:700;">Módulo 4 · Materiales</div><div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);">Código · Repuesto · Stock · Consumo · Costo</div></div></div>
+          <div style="display:flex;gap:9px;align-items:center;padding:9px;background:var(--surface2);border-radius:7px;border:1px solid var(--border);"><span style="font-size:18px;">📊</span><div><div style="font-size:12px;font-weight:700;">Módulo 5 · Control Actividades</div><div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);">OT · Actividad · T. planificado · T. real · Cumplimiento</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ DESCARGAS ══════════════════════ -->
+<div id="page-descargas" class="page">
+  <div class="section-header"><div class="section-header-left"><h2>Centro de Descargas</h2><p>Exporta todas las bases de datos en formato Excel (.xlsx)</p></div></div>
+  <div class="download-grid">
+    <div class="dl-card">
+      <div class="dl-card-icon">📊</div>
+      <div class="dl-card-title">KPIs del Dashboard</div>
+      <div class="dl-card-desc">Indicadores clave: Disponibilidad, MTTR, MTTF, Cumplimiento OT, Costos</div>
+      <button class="btn btn-excel" style="width:100%" onclick="exportExcel('dashboard')">⬇ Descargar KPIs.xlsx</button>
+    </div>
+    <div class="dl-card">
+      <div class="dl-card-icon">⚙️</div>
+      <div class="dl-card-title">Equipos (Módulo 1)</div>
+      <div class="dl-card-desc">Inventario completo: ID, nombre, ubicación, estado, criticidad, MTTR, MTTF, disponibilidad</div>
+      <button class="btn btn-excel" style="width:100%" onclick="exportExcel('equipos')">⬇ Descargar Equipos.xlsx</button>
+    </div>
+    <div class="dl-card">
+      <div class="dl-card-icon">🔧</div>
+      <div class="dl-card-title">Órdenes de Trabajo (Módulo 2)</div>
+      <div class="dl-card-desc">Registro de OTs: ID, equipo, fecha, tipo, falla, actividad, técnico, tiempo, estado</div>
+      <button class="btn btn-excel" style="width:100%" onclick="exportExcel('ordenes')">⬇ Descargar OTs.xlsx</button>
+    </div>
+    <div class="dl-card">
+      <div class="dl-card-icon">👷</div>
+      <div class="dl-card-title">Personal (Módulo 3)</div>
+      <div class="dl-card-desc">Técnicos: ID, nombre, especialidad, turno, años de experiencia, OTs asignadas</div>
+      <button class="btn btn-excel" style="width:100%" onclick="exportExcel('personal')">⬇ Descargar Personal.xlsx</button>
+    </div>
+    <div class="dl-card">
+      <div class="dl-card-icon">📦</div>
+      <div class="dl-card-title">Inventario Repuestos (Módulo 4)</div>
+      <div class="dl-card-desc">Materiales: código, descripción, stock, mínimo, consumo mensual, costo unitario</div>
+      <button class="btn btn-excel" style="width:100%" onclick="exportExcel('inventario')">⬇ Descargar Inventario.xlsx</button>
+    </div>
+    <div class="dl-card">
+      <div class="dl-card-icon">👷</div>
+      <div class="dl-card-title">Catálogo Mano de Obra</div>
+      <div class="dl-card-desc">28 actividades de M.O.: código, descripción, categoría, tipo de mantenimiento, tiempo estimado, tarifa/hora, especialidad</div>
+      <button class="btn btn-excel" style="width:100%" onclick="exportExcel('mano_obra')">⬇ Descargar CatalogoMO.xlsx</button>
+    </div>
+    <div class="dl-card">
+      <div class="dl-card-icon">📈</div>
+      <div class="dl-card-title">Confiabilidad</div>
+      <div class="dl-card-desc">MTTR, MTTF, disponibilidad calculada, fallas y tiempos por equipo</div>
+      <button class="btn btn-excel" style="width:100%" onclick="exportExcel('confiabilidad')">⬇ Descargar Confiabilidad.xlsx</button>
+    </div>
+    <div class="dl-card" style="grid-column:span 2;">
+      <div class="dl-card-icon">🗂️</div>
+      <div class="dl-card-title">Base de Datos Completa CMMS</div>
+      <div class="dl-card-desc">Todos los módulos en un único archivo Excel con múltiples hojas: Equipos + OTs + Personal + Inventario + Confiabilidad + KPIs</div>
+      <button class="btn btn-primary" style="width:100%;padding:12px" onclick="exportExcel('completo')">⬇ Descargar CMMS_Completo.xlsx</button>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- ══ MODALES ══ -->
+
+<!-- OT Correctiva -->
+<div class="modal-overlay" id="modal-ot-correctivo">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div style="font-family:var(--font-mono);font-size:9px;color:var(--accent);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">// nueva orden correctiva</div><div class="modal-title">🔧 Registrar OT Correctiva</div></div>
+      <button class="modal-close" onclick="closeModal('ot-correctivo')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Equipo <span class="form-required">*</span></label><select class="form-select" id="ot-equipo"><option value="">Seleccionar...</option><option>Compresor C-101</option><option>Bomba P-204</option><option>Turbina T-01</option><option>Motor M-302</option><option>Caldera CA-02</option><option>Banda BT-55</option><option>Agitador AG-07</option></select></div>
+        <div class="form-group"><label class="form-label">Fecha <span class="form-required">*</span></label><input type="date" class="form-input" id="ot-fecha" value="2026-05-12"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Descripción de la Falla <span class="form-required">*</span></label><input class="form-input" id="ot-falla" placeholder="Describir la falla observada..."></div>
+      <div class="form-group"><label class="form-label">Actividad a Realizar</label><input class="form-input" id="ot-actividad" placeholder="Corrección, cambio, ajuste..."></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Técnico Asignado</label><select class="form-select" id="ot-tecnico"><option>J. Pérez</option><option>M. Torres</option><option>A. Gómez</option><option>C. Ríos</option></select></div>
+        <div class="form-group"><label class="form-label">Prioridad</label><select class="form-select" id="ot-prioridad"><option>Alta</option><option>Media</option><option>Baja</option></select></div>
+      </div>
+      <div class="form-group"><label class="form-label">Observaciones</label><textarea class="form-textarea" id="ot-obs" placeholder="Notas adicionales..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('ot-correctivo')">Cancelar</button>
+      <button class="btn btn-primary" onclick="submitOT()">Crear OT →</button>
+    </div>
+  </div>
+</div>
+
+<!-- OT Preventiva -->
+<div class="modal-overlay" id="modal-ot-prev">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div style="font-family:var(--font-mono);font-size:9px;color:var(--accent3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">// programar mantenimiento</div><div class="modal-title">🗓️ Programar OT Preventiva</div></div>
+      <button class="modal-close" onclick="closeModal('ot-prev')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Equipo <span class="form-required">*</span></label><select class="form-select"><option value="">Seleccionar...</option><option>Compresor C-101</option><option>Bomba P-204</option><option>Turbina T-01</option><option>Motor M-302</option><option>Caldera CA-02</option><option>Banda BT-55</option><option>Agitador AG-07</option></select></div>
+        <div class="form-group"><label class="form-label">Frecuencia</label><select class="form-select"><option>Mensual</option><option>Trimestral</option><option>Semestral</option><option>Anual</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Fecha Programada</label><input type="date" class="form-input" value="2026-05-15"></div>
+        <div class="form-group"><label class="form-label">Tiempo Est. (horas)</label><input type="number" class="form-input" placeholder="2" min="0.5" step="0.5"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Actividades a Realizar</label><textarea class="form-textarea" placeholder="Lubricación, ajuste de tornillos, revisión de sellos..."></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Técnico Asignado</label><select class="form-select"><option>J. Pérez</option><option>M. Torres</option><option>A. Gómez</option><option>C. Ríos</option></select></div>
+        <div class="form-group"><label class="form-label">Repuestos Requeridos</label><input class="form-input" placeholder="Filtro, sello, rodamiento..."></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('ot-prev')">Cancelar</button>
+      <button class="btn btn-blue" onclick="submitOTPrev()">Programar →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Maquinaria -->
+<div class="modal-overlay" id="modal-maquinas">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-header">
+      <div><div style="font-family:var(--font-mono);font-size:9px;color:var(--yellow);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">// estado de flota</div><div class="modal-title">⚙️ Estado de Maquinaria</div></div>
+      <button class="modal-close" onclick="closeModal('maquinas')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
+        <div style="background:var(--surface2);border:1px solid rgba(0,229,160,.2);border-radius:9px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:800;color:var(--green)">5</div><div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;margin-top:2px;">Operativos</div></div>
+        <div style="background:var(--surface2);border:1px solid rgba(255,209,102,.2);border-radius:9px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:800;color:var(--yellow)">1</div><div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;margin-top:2px;">Mantenimiento</div></div>
+        <div style="background:var(--surface2);border:1px solid rgba(255,77,109,.2);border-radius:9px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:800;color:var(--red)">1</div><div style="font-size:9px;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;margin-top:2px;">Fuera Servicio</div></div>
+      </div>
+      <div id="maq-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('maquinas')">Cerrar</button>
+      <button class="btn btn-blue" onclick="closeModal('maquinas');showPage('equipos',null)">Ver detalle →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Informes -->
+<div class="modal-overlay" id="modal-informes">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div style="font-family:var(--font-mono);font-size:9px;color:var(--accent5);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">// generador de reportes</div><div class="modal-title">📋 Generar Informe</div></div>
+      <button class="modal-close" onclick="closeModal('informes')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Tipo de informe <span class="form-required">*</span></label><select class="form-select"><option>Informe Ejecutivo de Mantenimiento</option><option>Reporte de Confiabilidad (MTTR/MTTF)</option><option>Resumen de Órdenes de Trabajo</option><option>Análisis de Disponibilidad por Equipo</option><option>Gestión de Inventario de Repuestos</option><option>Indicadores KPI — Cuadro de Mando</option></select></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Desde</label><input type="date" class="form-input" value="2026-04-01"></div>
+        <div class="form-group"><label class="form-label">Hasta</label><input type="date" class="form-input" value="2026-04-30"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Incluir en el informe</label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;"><input type="checkbox" checked style="accent-color:var(--accent)"> KPIs generales</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;"><input type="checkbox" checked style="accent-color:var(--accent)"> Gráficos</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;"><input type="checkbox" checked style="accent-color:var(--accent)"> Tabla de OTs</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;"><input type="checkbox" style="accent-color:var(--accent)"> Análisis de fallas</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;"><input type="checkbox" style="accent-color:var(--accent)"> Recomendaciones</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Formato</label><select class="form-select"><option>Excel (.xlsx)</option><option>CSV</option></select></div>
+        <div class="form-group"><label class="form-label">Destinatario</label><input class="form-input" placeholder="Correo electrónico (opcional)..."></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('informes')">Cancelar</button>
+      <button class="btn btn-purple" onclick="generateReport()">Generar informe →</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toast-icon">✅</span>
+  <div class="toast-text">
+    <span id="toast-msg">Acción completada</span>
+    <small id="toast-sub">Sistema CMMS · ECCI</small>
+  </div>
+</div>
+
+<script>
+// ══ DATA ══════════════════════════════════════════════════════════
+const equipos = [
+  {id:'EQ-001',nombre:'Compresor C-101',ubicacion:'Planta A',estado:'Operativo',instalacion:'2019-03-15',criticidad:'Alta',mttr:7.1,mttf:28.4,fallas:12,t_rep:85.2,t_op:340.8},
+  {id:'EQ-002',nombre:'Bomba P-204',ubicacion:'Planta B',estado:'Operativo',instalacion:'2020-07-22',criticidad:'Alta',mttr:3.8,mttf:31.2,fallas:10,t_rep:38,t_op:312},
+  {id:'EQ-003',nombre:'Turbina T-01',ubicacion:'Planta A',estado:'Operativo',instalacion:'2018-11-10',criticidad:'Crítica',mttr:2.1,mttf:50.3,fallas:6,t_rep:12.6,t_op:301.8},
+  {id:'EQ-004',nombre:'Motor M-302',ubicacion:'Planta C',estado:'En Mantenimiento',instalacion:'2021-01-08',criticidad:'Media',mttr:4.5,mttf:33.6,fallas:8,t_rep:36,t_op:268.8},
+  {id:'EQ-005',nombre:'Agitador AG-07',ubicacion:'Planta B',estado:'Operativo',instalacion:'2022-05-17',criticidad:'Baja',mttr:2.8,mttf:42.0,fallas:5,t_rep:14,t_op:210},
+  {id:'EQ-006',nombre:'Caldera CA-02',ubicacion:'Planta A',estado:'Operativo',instalacion:'2017-09-30',criticidad:'Crítica',mttr:5.2,mttf:29.8,fallas:9,t_rep:46.8,t_op:268.2},
+  {id:'EQ-007',nombre:'Banda BT-55',ubicacion:'Planta C',estado:'Fuera de Servicio',instalacion:'2020-03-12',criticidad:'Media',mttr:6.0,mttf:22.0,fallas:11,t_rep:66,t_op:242},
+];
+
+const meses = ['Jul','Ago','Sep','Oct','Nov','Dic','Ene','Feb','Mar','Abr'];
+const disponibilidadMensual = {
+  'Compresor C-101':[80,82,78,75,77,79,81,80,82,80],
+  'Bomba P-204':    [88,87,86,84,83,82,85,84,83,89],
+  'Turbina T-01':   [95,96,97,96,95,96,97,96,95,96],
+  'Motor M-302':    [91,90,89,88,87,88,89,88,87,86],
+  'Caldera CA-02':  [85,84,83,82,81,83,84,85,84,83],
+};
+
+const OTs = [
+  {id:'OT-0041',equipo:'Compresor C-101',fecha:'2026-04-20',tipo:'Correctivo',falla:'Vibración excesiva',actividad:'Cambio rodamiento',tecnico:'J. Pérez',tiempo:8,estado:'Cerrada'},
+  {id:'OT-0042',equipo:'Bomba P-204',fecha:'2026-04-21',tipo:'Preventivo',falla:'Mantenimiento prog.',actividad:'Cambio sellos',tecnico:'M. Torres',tiempo:3,estado:'Cerrada'},
+  {id:'OT-0043',equipo:'Turbina T-01',fecha:'2026-04-22',tipo:'Predictivo',falla:'Análisis vibración',actividad:'Monitoreo',tecnico:'A. Gómez',tiempo:2,estado:'Cerrada'},
+  {id:'OT-0044',equipo:'Motor M-302',fecha:'2026-04-22',tipo:'Correctivo',falla:'Sobrecalentamiento',actividad:'Revisión bobinado',tecnico:'J. Pérez',tiempo:6,estado:'En Proceso'},
+  {id:'OT-0045',equipo:'Caldera CA-02',fecha:'2026-04-23',tipo:'Correctivo',falla:'Fuga vapor',actividad:'Cambio empaque',tecnico:'C. Ríos',tiempo:5,estado:'Abierta'},
+  {id:'OT-0046',equipo:'Banda BT-55',fecha:'2026-04-23',tipo:'Correctivo',falla:'Banda rota',actividad:'Reemplazo banda',tecnico:'M. Torres',tiempo:7,estado:'Abierta'},
+  {id:'OT-0047',equipo:'Agitador AG-07',fecha:'2026-04-19',tipo:'Preventivo',falla:'PM programado',actividad:'Lubricación general',tecnico:'A. Gómez',tiempo:2,estado:'Cerrada'},
+  {id:'OT-0048',equipo:'Compresor C-101',fecha:'2026-04-18',tipo:'Correctivo',falla:'Presión baja',actividad:'Ajuste válvulas',tecnico:'C. Ríos',tiempo:4,estado:'Cerrada'},
+  {id:'OT-0049',equipo:'Bomba P-204',fecha:'2026-04-17',tipo:'Correctivo',falla:'Ruido anormal',actividad:'Revisión impelente',tecnico:'J. Pérez',tiempo:5,estado:'Cerrada'},
+  {id:'OT-0050',equipo:'Caldera CA-02',fecha:'2026-04-23',tipo:'Correctivo',falla:'Quemador falla',actividad:'Limpieza quemador',tecnico:'A. Gómez',tiempo:6,estado:'Abierta'},
+  {id:'OT-0051',equipo:'Motor M-302',fecha:'2026-04-16',tipo:'Preventivo',falla:'PM mensual',actividad:'Limpieza y ajuste',tecnico:'M. Torres',tiempo:2,estado:'Cerrada'},
+  {id:'OT-0052',equipo:'Turbina T-01',fecha:'2026-04-15',tipo:'Predictivo',falla:'Termografía',actividad:'Inspección IR',tecnico:'C. Ríos',tiempo:1,estado:'Cerrada'},
+  {id:'OT-0053',equipo:'Agitador AG-07',fecha:'2026-04-14',tipo:'Correctivo',falla:'Motor sobrecarga',actividad:'Revisión protección',tecnico:'J. Pérez',tiempo:3,estado:'Cerrada'},
+  {id:'OT-0054',equipo:'Banda BT-55',fecha:'2026-04-23',tipo:'Correctivo',falla:'Rodillo dañado',actividad:'Cambio rodillo',tecnico:'M. Torres',tiempo:4,estado:'En Proceso'},
+  {id:'OT-0055',equipo:'Compresor C-101',fecha:'2026-04-23',tipo:'Predictivo',falla:'Análisis aceite',actividad:'Toma muestra aceite',tecnico:'A. Gómez',tiempo:1,estado:'En Proceso'},
+];
+
+const personal = [
+  {id:'TEC-01',nombre:'Juan Pérez',especialidad:'Mecánico',turno:'Diurno',experiencia:8,ots:22,activo:true},
+  {id:'TEC-02',nombre:'María Torres',especialidad:'Electromecánica',turno:'Diurno',experiencia:5,ots:18,activo:true},
+  {id:'TEC-03',nombre:'Andrés Gómez',especialidad:'Instrumentación',turno:'Nocturno',experiencia:10,ots:15,activo:true},
+  {id:'TEC-04',nombre:'Carlos Ríos',especialidad:'Eléctrico',turno:'Diurno',experiencia:6,ots:12,activo:true},
+  {id:'TEC-05',nombre:'Laura Vargas',especialidad:'Mecánico',turno:'Nocturno',experiencia:3,ots:8,activo:false},
+  {id:'TEC-06',nombre:'Diego Martín',especialidad:'Hidráulica',turno:'Diurno',experiencia:7,ots:14,activo:true},
+];
+
+const inventario = [
+  {codigo:'REP-001',nombre:'Rodamiento SKF 6205',categoria:'Rodamientos',stock:2,minimo:5,consumo:3,costo_unit:45000,ubicacion:'Almacén A-1'},
+  {codigo:'REP-002',nombre:'Sello mecánico tipo 1',categoria:'Sellos',stock:8,minimo:4,consumo:2,costo_unit:120000,ubicacion:'Almacén A-2'},
+  {codigo:'REP-003',nombre:'Filtro de aceite hidráulico',categoria:'Filtros',stock:12,minimo:6,consumo:4,costo_unit:38000,ubicacion:'Almacén B-1'},
+  {codigo:'REP-004',nombre:'Correa trapezoidal B-52',categoria:'Transmisión',stock:4,minimo:2,consumo:1,costo_unit:28000,ubicacion:'Almacén A-3'},
+  {codigo:'REP-005',nombre:'Válvula check 2"',categoria:'Válvulas',stock:3,minimo:3,consumo:1,costo_unit:185000,ubicacion:'Almacén C-1'},
+  {codigo:'REP-006',nombre:'Empaque PTFE 1"',categoria:'Empaques',stock:20,minimo:10,consumo:5,costo_unit:12000,ubicacion:'Almacén B-2'},
+  {codigo:'REP-007',nombre:'Aceite ISO 46 (cuñete)',categoria:'Lubricantes',stock:6,minimo:3,consumo:2,costo_unit:95000,ubicacion:'Almacén D-1'},
+  {codigo:'REP-008',nombre:'Fusible NT 63A',categoria:'Eléctrico',stock:10,minimo:5,consumo:2,costo_unit:22000,ubicacion:'Almacén E-1'},
+  {codigo:'REP-009',nombre:'Termocupla tipo K',categoria:'Instrumentación',stock:4,minimo:2,consumo:1,costo_unit:65000,ubicacion:'Almacén E-2'},
+  {codigo:'REP-010',nombre:'Manguera hidráulica 1/2"',categoria:'Hidráulica',stock:7,minimo:3,consumo:2,costo_unit:78000,ubicacion:'Almacén C-2'},
+  {codigo:'REP-011',nombre:'Banda transportadora 3m',categoria:'Transmisión',stock:1,minimo:2,consumo:1,costo_unit:450000,ubicacion:'Almacén A-4'},
+  {codigo:'REP-012',nombre:'Filtro HEPA industrial',categoria:'Filtros',stock:15,minimo:5,consumo:3,costo_unit:55000,ubicacion:'Almacén B-3'},
+];
+
+// ══ MANO DE OBRA ══════════════════════════════════════════════════
+// Catálogo de actividades de mano de obra por tipo de operación
+const catalogoMO = [
+  // ── MECÁNICA ─────────────────────────────────────────────────
+  {codigo:'MO-M01',nombre:'Desmontaje y montaje de rodamientos',categoria:'Mecánica',tipo_mt:['Correctivo','Preventivo'],tiempo_est:2.0,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M02',nombre:'Cambio de sellos mecánicos',categoria:'Mecánica',tipo_mt:['Correctivo','Preventivo'],tiempo_est:3.0,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M03',nombre:'Alineación de ejes y acoples',categoria:'Mecánica',tipo_mt:['Preventivo','Correctivo'],tiempo_est:2.5,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M04',nombre:'Cambio y tensión de correas',categoria:'Mecánica',tipo_mt:['Preventivo','Correctivo'],tiempo_est:1.5,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M05',nombre:'Revisión y ajuste de empaques',categoria:'Mecánica',tipo_mt:['Correctivo','Preventivo'],tiempo_est:1.0,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M06',nombre:'Reemplazo de banda transportadora',categoria:'Mecánica',tipo_mt:['Correctivo'],tiempo_est:5.0,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M07',nombre:'Ajuste y calibración de válvulas',categoria:'Mecánica',tipo_mt:['Preventivo','Correctivo'],tiempo_est:2.0,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M08',nombre:'Revisión de impelente de bomba',categoria:'Mecánica',tipo_mt:['Correctivo','Predictivo'],tiempo_est:3.5,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M09',nombre:'Lubricación general de equipos',categoria:'Mecánica',tipo_mt:['Preventivo'],tiempo_est:1.0,tarifa_h:45000,especialidad:'Mecánico'},
+  {codigo:'MO-M10',nombre:'Cambio de rodillo transportador',categoria:'Mecánica',tipo_mt:['Correctivo'],tiempo_est:2.0,tarifa_h:45000,especialidad:'Mecánico'},
+  // ── ELÉCTRICA ─────────────────────────────────────────────────
+  {codigo:'MO-E01',nombre:'Revisión y cambio de fusibles',categoria:'Eléctrica',tipo_mt:['Correctivo','Preventivo'],tiempo_est:0.5,tarifa_h:50000,especialidad:'Eléctrico'},
+  {codigo:'MO-E02',nombre:'Revisión de bobinado de motor',categoria:'Eléctrica',tipo_mt:['Correctivo','Predictivo'],tiempo_est:4.0,tarifa_h:50000,especialidad:'Eléctrico'},
+  {codigo:'MO-E03',nombre:'Revisión de protección eléctrica',categoria:'Eléctrica',tipo_mt:['Preventivo','Correctivo'],tiempo_est:1.5,tarifa_h:50000,especialidad:'Eléctrico'},
+  {codigo:'MO-E04',nombre:'Conexión y prueba de tablero eléctrico',categoria:'Eléctrica',tipo_mt:['Preventivo'],tiempo_est:2.0,tarifa_h:50000,especialidad:'Eléctrico'},
+  {codigo:'MO-E05',nombre:'Medición de aislamiento (megado)',categoria:'Eléctrica',tipo_mt:['Predictivo','Preventivo'],tiempo_est:1.0,tarifa_h:50000,especialidad:'Eléctrico'},
+  // ── INSTRUMENTACIÓN ───────────────────────────────────────────
+  {codigo:'MO-I01',nombre:'Calibración de termocupla tipo K',categoria:'Instrumentación',tipo_mt:['Preventivo','Predictivo'],tiempo_est:1.5,tarifa_h:55000,especialidad:'Instrumentación'},
+  {codigo:'MO-I02',nombre:'Toma de muestra de aceite para análisis',categoria:'Instrumentación',tipo_mt:['Predictivo'],tiempo_est:0.5,tarifa_h:55000,especialidad:'Instrumentación'},
+  {codigo:'MO-I03',nombre:'Análisis de vibración con equipo',categoria:'Instrumentación',tipo_mt:['Predictivo'],tiempo_est:2.0,tarifa_h:55000,especialidad:'Instrumentación'},
+  {codigo:'MO-I04',nombre:'Inspección termográfica (IR)',categoria:'Instrumentación',tipo_mt:['Predictivo'],tiempo_est:1.0,tarifa_h:55000,especialidad:'Instrumentación'},
+  {codigo:'MO-I05',nombre:'Configuración y ajuste de sensores',categoria:'Instrumentación',tipo_mt:['Preventivo','Correctivo'],tiempo_est:2.0,tarifa_h:55000,especialidad:'Instrumentación'},
+  // ── HIDRÁULICA ────────────────────────────────────────────────
+  {codigo:'MO-H01',nombre:'Cambio de manguera hidráulica',categoria:'Hidráulica',tipo_mt:['Correctivo'],tiempo_est:2.0,tarifa_h:48000,especialidad:'Hidráulica'},
+  {codigo:'MO-H02',nombre:'Cambio de filtro hidráulico',categoria:'Hidráulica',tipo_mt:['Preventivo'],tiempo_est:1.0,tarifa_h:48000,especialidad:'Hidráulica'},
+  {codigo:'MO-H03',nombre:'Purga y cambio de aceite hidráulico',categoria:'Hidráulica',tipo_mt:['Preventivo'],tiempo_est:2.5,tarifa_h:48000,especialidad:'Hidráulica'},
+  {codigo:'MO-H04',nombre:'Revisión de presión y caudal',categoria:'Hidráulica',tipo_mt:['Predictivo','Preventivo'],tiempo_est:1.5,tarifa_h:48000,especialidad:'Hidráulica'},
+  // ── CALDERA / VAPOR ───────────────────────────────────────────
+  {codigo:'MO-C01',nombre:'Limpieza de quemadores de caldera',categoria:'Caldera',tipo_mt:['Preventivo','Correctivo'],tiempo_est:3.0,tarifa_h:52000,especialidad:'Mecánico'},
+  {codigo:'MO-C02',nombre:'Cambio de empaque de caldera',categoria:'Caldera',tipo_mt:['Correctivo'],tiempo_est:4.0,tarifa_h:52000,especialidad:'Mecánico'},
+  {codigo:'MO-C03',nombre:'Inspección de válvula de seguridad',categoria:'Caldera',tipo_mt:['Preventivo'],tiempo_est:1.5,tarifa_h:52000,especialidad:'Mecánico'},
+  // ── SUPERVISIÓN / COORDINACIÓN ─────────────────────────────────
+  {codigo:'MO-S01',nombre:'Coordinación y planeación de OT',categoria:'Supervisión',tipo_mt:['Correctivo','Preventivo','Predictivo'],tiempo_est:1.0,tarifa_h:65000,especialidad:'Jefe Mantto.'},
+  {codigo:'MO-S02',nombre:'Inspección técnica y diagnóstico',categoria:'Supervisión',tipo_mt:['Correctivo','Predictivo'],tiempo_est:1.5,tarifa_h:65000,especialidad:'Jefe Mantto.'},
+  {codigo:'MO-S03',nombre:'Prueba funcional y entrega de equipo',categoria:'Supervisión',tipo_mt:['Correctivo','Preventivo'],tiempo_est:1.0,tarifa_h:65000,especialidad:'Jefe Mantto.'},
+];
+
+// ══ NAVIGATION ══════════════════════════════════════════════════
+function showPage(id, btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  else {
+    const tabs = document.querySelectorAll('.tab-btn');
+    tabs.forEach(t=>{ if(t.getAttribute('onclick') && t.getAttribute('onclick').includes("'"+id+"'")) t.classList.add('active'); });
+  }
+  // lazy init
+  if(id==='dashboard' && !window._dashInit){window._dashInit=true;initDashboard();}
+  if(id==='confiabilidad' && !window._confInit){window._confInit=true;initConfiabilidad();}
+  if(id==='ordenes' && !window._otInit){window._otInit=true;initOrdenes();}
+  if(id==='equipos' && !window._eqInit){window._eqInit=true;initEquipos();}
+  if(id==='fases' && !window._fasesInit){window._fasesInit=true;initFases();}
+  if(id==='inventario' && !window._invInit){window._invInit=true;initInventario();}
+}
+
+// ══ CLOCK ══════════════════════════════════════════════════════
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clock').textContent=now.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock,1000);updateClock();
+
+// ══ MODAL ══════════════════════════════════════════════════════
+function openModal(id){
+  const el=document.getElementById('modal-'+id);
+  if(!el)return;
+  el.classList.add('open');
+  if(id==='maquinas')renderMaquinas();
+}
+function closeModal(id){
+  const el=document.getElementById('modal-'+id);
+  if(el)el.classList.remove('open');
+}
+document.querySelectorAll('.modal-overlay').forEach(o=>{
+  o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');});
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.modal-overlay.open').forEach(o=>o.classList.remove('open'));});
+
+// ══ TOAST ══════════════════════════════════════════════════════
+function showToast(msg,sub='Sistema CMMS · ECCI',icon='✅'){
+  const t=document.getElementById('toast');
+  document.getElementById('toast-icon').textContent=icon;
+  document.getElementById('toast-msg').textContent=msg;
+  document.getElementById('toast-sub').textContent=sub;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+// ══ ACTIONS ════════════════════════════════════════════════════
+let otCounter = 55;
+function submitOT(){
+  const eq=document.getElementById('ot-equipo').value||'Equipo sin especificar';
+  const fecha=document.getElementById('ot-fecha').value;
+  const falla=document.getElementById('ot-falla').value||'Falla reportada';
+  const actividad=document.getElementById('ot-actividad').value||'En revisión';
+  const tecnico=document.getElementById('ot-tecnico').value;
+  const prioridad=document.getElementById('ot-prioridad').value;
+
+  // Validación básica
+  if(!eq || eq==='') { showToast('Selecciona un equipo','Campo requerido','⚠️'); return; }
+
+  otCounter++;
+  const newId='OT-'+String(otCounter).padStart(4,'0');
+  const newOT = {
+    id:newId, equipo:eq, fecha:fecha, tipo:'Correctivo',
+    falla:falla, actividad:actividad, tecnico:tecnico,
+    tiempo:0, estado:'Abierta', prioridad:prioridad,
+    timestamp: Date.now()
+  };
+
+  OTs.unshift(newOT);
+
+  // Persistencia según versión
+  if(currentVersion >= 2) saveToLocalStorage();
+
+  closeModal('ot-correctivo');
+  showToast(newId+' creada exitosamente','Asignada a '+tecnico+' · Prioridad '+prioridad,'🔧');
+
+  // Disparo inmediato del refresh (NO esperar el intervalo)
+  auLog('CREATE', newId+' · '+eq+' · '+tecnico, 'event');
+  refreshDashboard('create_ot');
+}
+
+function submitOTPrev(){
+  otCounter++;
+  const newId='OT-'+String(otCounter).padStart(4,'0');
+  OTs.unshift({id:newId,equipo:'Preventivo',fecha:new Date().toISOString().slice(0,10),tipo:'Preventivo',falla:'PM programado',actividad:'Mantenimiento preventivo',tecnico:'J. Pérez',tiempo:0,estado:'Abierta',timestamp:Date.now()});
+  if(currentVersion >= 2) saveToLocalStorage();
+  closeModal('ot-prev');
+  showToast('OT Preventiva programada','Técnico notificado por el sistema','🗓️');
+  auLog('CREATE','OT Preventiva creada','event');
+  refreshDashboard('create_ot_prev');
+}
+
+function generateReport(){closeModal('informes');showToast('Generando informe...','Descargando archivo Excel','📋');setTimeout(()=>exportExcel('dashboard'),500);}
+
+// ══ CAMBIAR ESTADO DE OT ══════════════════════════════════════
+function changeOTStatus(otId, newStatus){
+  const ot = OTs.find(o=>o.id===otId);
+  if(!ot) return;
+  const prev = ot.estado;
+  ot.estado = newStatus;
+  ot.timestamp = Date.now();
+  if(newStatus==='Cerrada') ot.tiempo = ot.tiempo || (Math.random()*6+1).toFixed(1)*1;
+  if(currentVersion >= 2) saveToLocalStorage();
+  auLog('STATUS', otId+' · '+prev+' → '+newStatus, 'event');
+  refreshDashboard('status_change');
+  showToast(otId+' actualizada','Estado: '+newStatus,'✅');
+}
+
+// ══ AUTO-UPDATE ENGINE ═══════════════════════════════════════
+let autoUpdateTimer = null;
+let lastRefresh = Date.now();
+let currentVersion = 1;
+let refreshCount = 0;
+
+const verDescriptions = {
+  1: '<b style="color:var(--accent)">Versión 1 · Polling interno</b><br>Recalcula KPIs desde el array OTs[] en memoria. Ideal para demos y académico. Sin servidor, sin persistencia.',
+  2: '<b style="color:var(--accent3)">Versión 2 · localStorage</b><br>Datos persisten entre sesiones en este navegador. Sincroniza entre pestañas con StorageEvent. Sin servidor.',
+  3: '<b style="color:var(--accent5)">Versión 3 · Robusta (simulada)</b><br>Simula WebSocket/SSE. En producción conectaría a API REST + PostgreSQL + Socket.io. Latencia < 1s.'
+};
+
+function setVersion(v){
+  currentVersion = v;
+  [1,2,3].forEach(i=>{
+    document.getElementById('verBtn'+i).classList.toggle('active', i===v);
+  });
+  document.getElementById('verDesc').innerHTML = verDescriptions[v];
+  if(v===2) loadFromLocalStorage();
+  auLog('CONFIG','Motor V'+v+' activado','info');
+  manualRefresh();
+}
+
+function toggleAUPanel(){
+  document.getElementById('aupanel').classList.toggle('hidden');
+}
+
+function startAutoUpdate(){
+  if(autoUpdateTimer) clearInterval(autoUpdateTimer);
+  const interval = (parseInt(document.getElementById('auInterval').value)||15) * 1000;
+  autoUpdateTimer = setInterval(()=>{
+    if(currentVersion===3) simulateExternalEvent();
+    refreshDashboard('interval');
+  }, interval);
+  setLiveStatus('on');
+  auLog('START','Polling cada '+(interval/1000)+'s · V'+currentVersion,'info');
+  showToast('Auto-actualización activa','Intervalo: '+(interval/1000)+'s','⚡');
+}
+
+function stopAutoUpdate(){
+  if(autoUpdateTimer){ clearInterval(autoUpdateTimer); autoUpdateTimer=null; }
+  setLiveStatus('off');
+  auLog('STOP','Motor detenido','warn');
+  showToast('Auto-actualización pausada','Usa ↻ para refrescar manualmente','⏸️');
+}
+
+function manualRefresh(){
+  setLiveStatus('sync');
+  setTimeout(()=>{
+    refreshDashboard('manual');
+    setLiveStatus(autoUpdateTimer?'on':'off');
+  }, 300);
+}
+
+function setLiveStatus(state){
+  const dot = document.getElementById('liveDot');
+  const lbl = document.getElementById('liveLabel');
+  const badge = document.getElementById('liveBadge');
+  dot.className = 'live-dot';
+  if(state==='on'){
+    dot.classList.add('on');
+    lbl.style.color='var(--green)'; lbl.textContent='LIVE';
+    badge.classList.add('active');
+  } else if(state==='sync'){
+    dot.classList.add('syncing');
+    lbl.style.color='var(--yellow)'; lbl.textContent='SYNC';
+  } else {
+    lbl.style.color='var(--muted)'; lbl.textContent='PAUSA';
+    badge.classList.remove('active');
+  }
+}
+
+// ── Core refresh: recalculates all KPIs from OTs array ─────
+function refreshDashboard(trigger){
+  refreshCount++;
+  lastRefresh = Date.now();
+
+  const kpis = computeKPIs();
+
+  // Update live time display
+  updateLiveTimer();
+
+  // Update KPI cards on dashboard page
+  updateKPICards(kpis, trigger);
+
+  // Update status strip counters
+  updateStatusStrip(kpis);
+
+  // Update hero numbers on inicio page
+  updateHeroNumbers(kpis);
+
+  // If OT page is open, re-render table
+  if(window._otInit) refreshOTTable();
+
+  // V2/V3: persist state
+  if(currentVersion >= 2) saveToLocalStorage();
+
+  auLog('REFRESH','#'+refreshCount+' · '+trigger+' · '+kpis.otTotal+' OTs · Disp '+kpis.dispGlobal+'%', 'info');
+}
+
+// ── Compute all KPIs from the live OTs array ──────────────
+function computeKPIs(){
+  const total = OTs.length;
+  const abiertas = OTs.filter(o=>o.estado==='Abierta').length;
+  const enProceso = OTs.filter(o=>o.estado==='En Proceso').length;
+  const cerradas = OTs.filter(o=>o.estado==='Cerrada').length;
+  const criticas = OTs.filter(o=>o.prioridad==='Alta'&&o.estado!=='Cerrada').length;
+
+  // MTTR: avg repair time of closed OTs
+  const closedWithTime = OTs.filter(o=>o.estado==='Cerrada'&&o.tiempo>0);
+  const mttrAvg = closedWithTime.length>0
+    ? (closedWithTime.reduce((s,o)=>s+o.tiempo,0)/closedWithTime.length).toFixed(1)
+    : 4.2;
+
+  // Disponibilidad global promedio de equipos
+  const dispGlobal = (equipos.reduce((s,e)=>s+(e.mttf/(e.mttf+e.mttr)*100),0)/equipos.length).toFixed(1);
+
+  // % cumplimiento: cerradas / total
+  const cumpl = total>0 ? ((cerradas/total)*100).toFixed(1) : 0;
+
+  // OTs por tipo
+  const correctivas = OTs.filter(o=>o.tipo==='Correctivo').length;
+  const preventivas = OTs.filter(o=>o.tipo==='Preventivo').length;
+  const predictivas = OTs.filter(o=>o.tipo==='Predictivo').length;
+
+  // Carga por técnico
+  const cargaTecnico = {};
+  OTs.filter(o=>o.estado!=='Cerrada').forEach(o=>{
+    if(o.tecnico) cargaTecnico[o.tecnico]=(cargaTecnico[o.tecnico]||0)+1;
+  });
+
+  return { total, abiertas, enProceso, cerradas, criticas, mttrAvg, dispGlobal, cumpl,
+           correctivas, preventivas, predictivas, cargaTecnico, otTotal: total };
+}
+
+function updateKPICards(kpis, trigger){
+  const updates = {
+    'kpi-disp':    kpis.dispGlobal+'%',
+    'kpi-mttr':    kpis.mttrAvg+'h',
+    'kpi-cumpl':   kpis.cumpl+'%',
+    'kpi-abiertas': String(kpis.abiertas),
+    'kpi-enproceso': String(kpis.enProceso),
+    'kpi-cerradas': String(kpis.cerradas),
+  };
+  Object.entries(updates).forEach(([id, val])=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    const old = el.textContent;
+    if(old !== val){
+      el.textContent = val;
+      const card = el.closest('.kpi-card');
+      if(card){ card.classList.remove('kpi-flash'); void card.offsetWidth; card.classList.add('kpi-flash'); }
+    }
+  });
+}
+
+function updateStatusStrip(kpis){
+  const el = document.getElementById('strip-ot-activas');
+  if(el) el.textContent = (kpis.abiertas+kpis.enProceso)+' activas';
+}
+
+function updateHeroNumbers(kpis){
+  const disp = document.getElementById('hero-disp');
+  const act = document.getElementById('hero-ot-activas');
+  if(disp){ const v=kpis.dispGlobal+'%'; if(disp.textContent!==v){disp.textContent=v;} }
+  if(act){ const v=String(kpis.abiertas+kpis.enProceso); if(act.textContent!==v){act.textContent=v;} }
+}
+
+function refreshOTTable(){
+  const tbl = document.getElementById('otTable');
+  if(!tbl) return;
+  const heads=['ID OT','Equipo','Fecha','Tipo','Falla','Actividad','Técnico','Tiempo','Repuestos','Mano de Obra','Estado','Acción'];
+  tbl.innerHTML=`<thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+  const tbody=document.createElement('tbody');
+  OTs.forEach(o=>{
+    const sc=o.estado==='Cerrada'?'badge-green':o.estado==='En Proceso'?'badge-yellow':'badge-red';
+    const tc=o.tipo==='Correctivo'?'badge-red':o.tipo==='Preventivo'?'badge-green':'badge-blue';
+    const tr=document.createElement('tr');
+    // Repuestos cell
+    const reps = o.repuestos||[];
+    const repCell = reps.length>0
+      ? `<td><span class="ot-rep-badge" onclick="openModalRepuestos('${o.id}')">🔩 ${reps.length} rep · $${reps.reduce((s,r)=>s+r.costo_total,0).toLocaleString('es-CO')}</span></td>`
+      : `<td><button class="btn-rep-ot" onclick="openModalRepuestos('${o.id}')">+ Cargar</button></td>`;
+    // Mano de obra cell
+    const mos = o.mano_obra||[];
+    const moHrs = mos.reduce((s,m)=>s+m.horas,0);
+    const moCosto = mos.reduce((s,m)=>s+m.costo_total,0);
+    const moCell = mos.length>0
+      ? `<td><span class="ot-mo-badge" onclick="openModalMO('${o.id}')">👷 ${mos.length} act · ${moHrs.toFixed(1)}h · $${moCosto.toLocaleString('es-CO')}</span></td>`
+      : `<td><button class="btn-mo-ot" onclick="openModalMO('${o.id}')">+ Cargar</button></td>`;
+    const actions = o.estado!=='Cerrada'
+      ? `<td><select onchange="changeOTStatus('${o.id}',this.value)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:3px 6px;font-size:10px;font-family:var(--font-mono);">
+          <option value="${o.estado}">— cambiar —</option>
+          ${o.estado!=='En Proceso'?'<option value="En Proceso">En Proceso</option>':''}
+          <option value="Cerrada">Cerrada</option>
+        </select></td>`
+      : `<td><span style="font-size:10px;color:var(--muted);font-family:var(--font-mono)">✓ Cerrada</span></td>`;
+    tr.innerHTML=`<td><b style="font-family:var(--font-mono)">${o.id}</b></td><td>${o.equipo}</td><td style="font-family:var(--font-mono)">${o.fecha}</td><td><span class="badge ${tc}">${o.tipo}</span></td><td style="font-size:11px;color:var(--muted)">${o.falla}</td><td style="font-size:11px">${o.actividad}</td><td>${o.tecnico}</td><td style="font-family:var(--font-mono)">${o.tiempo}h</td>${repCell}${moCell}<td><span class="badge ${sc}">${o.estado}</span></td>${actions}`;
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+}
+
+// ── localStorage persistence (V2) ──────────────────────────
+function saveToLocalStorage(){
+  try {
+    localStorage.setItem('cmms_ots', JSON.stringify(OTs));
+    localStorage.setItem('cmms_ts', Date.now());
+  } catch(e){}
+}
+
+function loadFromLocalStorage(){
+  try {
+    const saved = localStorage.getItem('cmms_ots');
+    if(saved){
+      const parsed = JSON.parse(saved);
+      if(Array.isArray(parsed) && parsed.length > 0){
+        OTs.length = 0;
+        parsed.forEach(o=>OTs.push(o));
+        auLog('LOAD','localStorage · '+parsed.length+' OTs cargadas','info');
+      }
+    }
+  } catch(e){}
+}
+
+// StorageEvent: sync between tabs (V2)
+window.addEventListener('storage', (e)=>{
+  if(e.key==='cmms_ots' && currentVersion>=2){
+    loadFromLocalStorage();
+    refreshDashboard('storage_sync');
+    auLog('SYNC','Sincronización entre pestañas','event');
+  }
+});
+
+// ── Simulate external event (V3) ─────────────────────────
+function simulateExternalEvent(){
+  const openOTs = OTs.filter(o=>o.estado!=='Cerrada');
+  if(openOTs.length===0) return;
+  const ot = openOTs[Math.floor(Math.random()*openOTs.length)];
+  if(Math.random() > 0.6){
+    const newStatus = ot.estado==='Abierta' ? 'En Proceso' : 'Cerrada';
+    ot.estado = newStatus;
+    ot.timestamp = Date.now();
+    if(newStatus==='Cerrada') ot.tiempo = +(Math.random()*8+1).toFixed(1);
+    auLog('WEBHOOK',ot.id+' → '+newStatus+' [evento simulado]','event');
+    showToast('Evento externo recibido',ot.id+' cambió a '+newStatus,'📡');
+  }
+}
+
+// ── Log utility ──────────────────────────────────────────
+function auLog(type, msg, style='info'){
+  const log = document.getElementById('aupLog');
+  if(!log) return;
+  const now = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="log-time">${now}</span><span class="log-event ${style==='event'?'':''+style}">[${type}] ${msg}</span>`;
+  log.insertBefore(entry, log.firstChild);
+  // Keep max 30 entries
+  while(log.children.length > 30) log.removeChild(log.lastChild);
+}
+
+// ── Live timer display ────────────────────────────────────
+function updateLiveTimer(){
+  const el = document.getElementById('liveTime');
+  if(!el) return;
+  const secs = Math.round((Date.now()-lastRefresh)/1000);
+  el.textContent = '· hace '+secs+'s';
+}
+setInterval(updateLiveTimer, 1000);
+
+// ── Boot: start V1 auto-update by default ─────────────────
+window.addEventListener('DOMContentLoaded',()=>{
+  setTimeout(()=>{
+    startAutoUpdate();
+    auLog('BOOT','CMMS Auto-Update V1 iniciado · polling 15s','info');
+  }, 1000);
+});
+
+
+// ══ RENDER MACHINES ════════════════════════════════════════════
+function renderMaquinas(){
+  const maqData=[
+    {id:'EQ-001',nombre:'Compresor C-101',ubicacion:'Planta A',estado:'Operativo',disp:80.0,mttr:7.1,mttf:28.4},
+    {id:'EQ-002',nombre:'Bomba P-204',ubicacion:'Planta B',estado:'Operativo',disp:89.1,mttr:3.8,mttf:31.2},
+    {id:'EQ-003',nombre:'Turbina T-01',ubicacion:'Planta A',estado:'Operativo',disp:96.0,mttr:2.1,mttf:50.3},
+    {id:'EQ-004',nombre:'Motor M-302',ubicacion:'Planta C',estado:'En Mantenimiento',disp:88.2,mttr:4.5,mttf:33.6},
+    {id:'EQ-005',nombre:'Agitador AG-07',ubicacion:'Planta B',estado:'Operativo',disp:93.8,mttr:2.8,mttf:42.0},
+    {id:'EQ-006',nombre:'Caldera CA-02',ubicacion:'Planta A',estado:'Operativo',disp:85.2,mttr:5.2,mttf:29.8},
+    {id:'EQ-007',nombre:'Banda BT-55',ubicacion:'Planta C',estado:'Fuera de Servicio',disp:78.6,mttr:6.0,mttf:22.0},
+  ];
+  const c=document.getElementById('maq-list');
+  c.innerHTML=maqData.map(m=>{
+    const color=m.disp>=90?'#00e5a0':m.disp>=80?'#ffd166':'#ff4d6d';
+    const eColor=m.estado==='Operativo'?'#00e5a0':m.estado==='En Mantenimiento'?'#ffd166':'#ff4d6d';
+    const eBg=m.estado==='Operativo'?'rgba(0,229,160,.12)':m.estado==='En Mantenimiento'?'rgba(255,209,102,.1)':'rgba(255,77,109,.12)';
+    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;margin-bottom:7px;">
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--muted);width:34px;flex-shrink:0">${m.id}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;font-weight:700;margin-bottom:1px">${m.nombre}</div>
+        <div style="font-size:9px;color:var(--muted);font-family:var(--font-mono)">${m.ubicacion} · MTTR ${m.mttr}h · MTTF ${m.mttf}h</div>
+        <div style="height:4px;background:var(--border);border-radius:2px;margin-top:5px;overflow:hidden;"><div style="height:100%;width:${m.disp}%;background:${color};border-radius:2px;transition:width 1s ease;"></div></div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-size:15px;font-weight:800;font-family:var(--font-mono);color:${color}">${m.disp}%</div>
+        <div style="background:${eBg};color:${eColor};padding:2px 6px;border-radius:3px;font-size:8px;font-family:var(--font-mono);margin-top:3px">${m.estado.toUpperCase()}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══ MANO DE OBRA EN OT ════════════════════════════════════════════
+
+let currentMOOtId = null;
+let tempMO = [];
+
+function openModalMO(otId){
+  currentMOOtId = otId;
+  const ot = OTs.find(o=>o.id===otId);
+  if(!ot) return;
+  tempMO = JSON.parse(JSON.stringify(ot.mano_obra||[]));
+
+  document.getElementById('mo-modal-ot-id').textContent = otId;
+  document.getElementById('mo-modal-ot-equipo').textContent = ot.equipo;
+  document.getElementById('mo-modal-ot-tipo').textContent = ot.tipo;
+
+  const sel = document.getElementById('mo-select');
+  sel.innerHTML = '<option value="">Seleccionar actividad...</option>'
+    + catalogoMO.map(m=>{
+        const suggested = m.tipo_mt.includes(ot.tipo) ? '★ ' : '';
+        return `<option value="${m.codigo}">${suggested}[${m.codigo}] ${m.nombre} · ${m.tiempo_est}h · $${m.tarifa_h.toLocaleString('es-CO')}/h</option>`;
+      }).join('');
+
+  renderMOModal();
+  document.getElementById('modal-mano-obra').classList.add('open');
+}
+
+function closeMOModal(){
+  document.getElementById('modal-mano-obra').classList.remove('open');
+  currentMOOtId = null;
+  tempMO = [];
+}
+
+function onMOSelect(){
+  const sel = document.getElementById('mo-select');
+  const act = catalogoMO.find(m=>m.codigo===sel.value);
+  if(act) document.getElementById('mo-hrs').value = act.tiempo_est;
+}
+
+function addMOToModal(){
+  const sel = document.getElementById('mo-select');
+  const hrsEl = document.getElementById('mo-hrs');
+  const codigo = sel.value;
+  if(!codigo){ showToast('Selecciona una actividad','Elige del catálogo de M.O.','⚠️'); return; }
+  const hrs = parseFloat(hrsEl.value)||0;
+  if(hrs<=0){ showToast('Horas inválidas','Ingresa un valor mayor a 0','⚠️'); return; }
+  const cat = catalogoMO.find(m=>m.codigo===codigo);
+  if(!cat) return;
+  const existing = tempMO.find(m=>m.codigo===codigo);
+  if(existing){
+    existing.horas = +(existing.horas + hrs).toFixed(1);
+    existing.costo_total = +(existing.horas * existing.tarifa_h);
+  } else {
+    tempMO.push({ codigo:cat.codigo, nombre:cat.nombre, categoria:cat.categoria,
+      especialidad:cat.especialidad, horas:+hrs, tarifa_h:cat.tarifa_h, costo_total:+(hrs*cat.tarifa_h) });
+  }
+  sel.value=''; hrsEl.value='';
+  renderMOModal();
+}
+
+function changeMOHrs(idx, delta){
+  const m = tempMO[idx];
+  m.horas = Math.max(0.5, +(m.horas+delta).toFixed(1));
+  m.costo_total = +(m.horas*m.tarifa_h);
+  renderMOModal();
+}
+
+function setMOHrs(idx, val){
+  const m = tempMO[idx];
+  const v = parseFloat(val);
+  if(isNaN(v)||v<=0) return;
+  m.horas = +v.toFixed(1);
+  m.costo_total = +(m.horas*m.tarifa_h);
+  renderMOModal();
+}
+
+function removeMO(idx){ tempMO.splice(idx,1); renderMOModal(); }
+
+function renderMOModal(){
+  const list = document.getElementById('mo-modal-list');
+  if(tempMO.length===0){
+    list.innerHTML='<div style="text-align:center;padding:14px;color:var(--muted);font-family:var(--font-mono);font-size:10px;">Sin actividades de mano de obra cargadas</div>';
+  } else {
+    list.innerHTML = tempMO.map((m,i)=>`
+      <div class="mo-item" style="margin-bottom:7px;">
+        <span class="mo-item-code">${m.codigo}</span>
+        <div style="flex:1;min-width:0;">
+          <div class="mo-item-name">${m.nombre}</div>
+          <div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);margin-top:2px;">
+            <span class="mo-cat-badge mo-cat-${m.categoria}">${m.categoria}</span>
+            &nbsp;${m.especialidad} · $${m.tarifa_h.toLocaleString('es-CO')}/h
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <button onclick="changeMOHrs(${i},-0.5)" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--border2);background:none;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--muted)'">−</button>
+          <input class="mo-hrs-input" type="number" min="0.5" step="0.5" value="${m.horas}" onchange="setMOHrs(${i},this.value)" onblur="setMOHrs(${i},this.value)">
+          <span style="font-size:9px;color:var(--muted);font-family:var(--font-mono)">h</span>
+          <button onclick="changeMOHrs(${i},0.5)" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--border2);background:none;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--muted)'">+</button>
+        </div>
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--yellow);width:100px;text-align:right;flex-shrink:0;">$${m.costo_total.toLocaleString('es-CO')}</span>
+        <button class="rep-item-del" onclick="removeMO(${i})">✕</button>
+      </div>`).join('');
+  }
+  const totalHrs = tempMO.reduce((s,m)=>s+m.horas,0);
+  const totalCosto = tempMO.reduce((s,m)=>s+m.costo_total,0);
+  document.getElementById('mo-modal-total').innerHTML = tempMO.length>0
+    ? `<span style="color:var(--accent3)">Total horas: <b>${totalHrs.toFixed(1)}h</b></span> &nbsp;·&nbsp; <span style="color:var(--yellow)">Costo M.O.: <b>$${totalCosto.toLocaleString('es-CO')} COP</b></span>`
+    : '';
+}
+
+function confirmMO(){
+  const ot = OTs.find(o=>o.id===currentMOOtId);
+  if(!ot) return;
+  ot.mano_obra = JSON.parse(JSON.stringify(tempMO));
+  ot.costo_mo = tempMO.reduce((s,m)=>s+m.costo_total,0);
+  const totalHrs = tempMO.reduce((s,m)=>s+m.horas,0);
+  if(totalHrs>0) ot.tiempo = +totalHrs.toFixed(1);
+  refreshOTTable();
+  refreshDashboard('mo_cargada');
+  if(currentVersion>=2) saveToLocalStorage();
+  const idCopy = currentMOOtId;
+  closeMOModal();
+  showToast(idCopy+' · M.O. guardada',
+    tempMO.length+' actividad(es) · '+totalHrs.toFixed(1)+'h · $'+ot.costo_mo.toLocaleString('es-CO')+' COP','👷');
+  auLog('MO', idCopy+' · '+tempMO.length+' act · '+totalHrs.toFixed(1)+'h', 'event');
+}
+
+// ══ INVENTORY ══════════════════════════════════════════════════
+function initInventario(){
+  renderInvTable(inventario);
+}
+function filterInv(q){
+  const filtered=inventario.filter(i=>JSON.stringify(i).toLowerCase().includes(q.toLowerCase()));
+  renderInvTable(filtered);
+}
+
+// ══ REPUESTOS EN OT ════════════════════════════════════════════
+
+let currentOTId = null; // OT activa en el modal de repuestos
+let tempRepuestos = [];  // lista temporal mientras edita
+
+function openModalRepuestos(otId){
+  currentOTId = otId;
+  const ot = OTs.find(o=>o.id===otId);
+  if(!ot) return;
+  // Clonar los repuestos actuales de la OT
+  tempRepuestos = JSON.parse(JSON.stringify(ot.repuestos||[]));
+
+  document.getElementById('rep-modal-ot-id').textContent = otId;
+  document.getElementById('rep-modal-ot-equipo').textContent = ot.equipo;
+  document.getElementById('rep-modal-ot-estado').textContent = ot.estado;
+
+  // Poblar select de repuestos con stock disponible
+  const sel = document.getElementById('rep-select');
+  sel.innerHTML = '<option value="">Seleccionar repuesto del inventario...</option>'
+    + inventario.map(i=>`<option value="${i.codigo}">[${i.codigo}] ${i.nombre} — Stock: ${i.stock} · $${i.costo_unit.toLocaleString('es-CO')}</option>`).join('');
+
+  renderRepModal();
+  document.getElementById('modal-repuestos').classList.add('open');
+}
+
+function closeRepModal(){
+  document.getElementById('modal-repuestos').classList.remove('open');
+  currentOTId = null;
+  tempRepuestos = [];
+}
+
+function renderRepModal(){
+  const list = document.getElementById('rep-modal-list');
+  if(tempRepuestos.length===0){
+    list.innerHTML='<div style="text-align:center;padding:14px;color:var(--muted);font-family:var(--font-mono);font-size:10px;">Sin repuestos cargados</div>';
+  } else {
+    list.innerHTML = tempRepuestos.map((r,i)=>`
+      <div class="rep-item">
+        <span class="rep-item-code">${r.codigo}</span>
+        <span class="rep-item-name">${r.nombre}</span>
+        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+          <button onclick="changeRepQty(${i},-1)" style="width:22px;height:22px;border-radius:4px;border:1px solid var(--border2);background:none;color:var(--muted);cursor:pointer;font-size:13px;font-weight:700;line-height:1;transition:.15s;" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--muted)'">−</button>
+          <span class="rep-item-qty">${r.cantidad}</span>
+          <button onclick="changeRepQty(${i},1)" style="width:22px;height:22px;border-radius:4px;border:1px solid var(--border2);background:none;color:var(--muted);cursor:pointer;font-size:13px;font-weight:700;line-height:1;transition:.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--muted)'">+</button>
+        </div>
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted);width:90px;text-align:right;flex-shrink:0;">$${r.costo_total.toLocaleString('es-CO')}</span>
+        <button class="rep-item-del" onclick="removeRep(${i})">✕</button>
+      </div>
+    `).join('');
+  }
+  // Total cost
+  const total = tempRepuestos.reduce((s,r)=>s+r.costo_total,0);
+  document.getElementById('rep-modal-total').textContent = total>0 ? 'Costo total: $'+total.toLocaleString('es-CO')+' COP' : '';
+
+  // Stock warnings
+  const warnings = [];
+  tempRepuestos.forEach(r=>{
+    const inv = inventario.find(i=>i.codigo===r.codigo);
+    if(inv){
+      const stockTras = inv.stock - r.cantidad;
+      if(stockTras < 0) warnings.push(`⚠️ ${r.nombre}: solo ${inv.stock} en stock (necesita ${r.cantidad})`);
+      else if(stockTras < inv.minimo) warnings.push(`🟡 ${r.nombre}: quedarán ${stockTras} (mínimo ${inv.minimo})`);
+    }
+  });
+  const wEl = document.getElementById('rep-modal-warnings');
+  wEl.innerHTML = warnings.map(w=>`<div style="font-size:9px;font-family:var(--font-mono);color:var(--yellow);margin-bottom:3px;">${w}</div>`).join('');
+}
+
+function changeRepQty(idx, delta){
+  const r = tempRepuestos[idx];
+  const inv = inventario.find(i=>i.codigo===r.codigo);
+  const maxAvail = inv ? inv.stock : 99;
+  r.cantidad = Math.max(1, Math.min(maxAvail + (OTs.find(o=>o.id===currentOTId)?.repuestos?.find(x=>x.codigo===r.codigo)?.cantidad||0), r.cantidad+delta));
+  r.costo_total = r.cantidad * r.costo_unit;
+  renderRepModal();
+}
+
+function removeRep(idx){
+  tempRepuestos.splice(idx,1);
+  renderRepModal();
+}
+
+function addRepToModal(){
+  const sel = document.getElementById('rep-select');
+  const qtyEl = document.getElementById('rep-qty');
+  const codigo = sel.value;
+  if(!codigo){ showToast('Selecciona un repuesto','Elige un ítem de la lista','⚠️'); return; }
+  const qty = parseInt(qtyEl.value)||1;
+  const inv = inventario.find(i=>i.codigo===codigo);
+  if(!inv) return;
+
+  // Si ya existe, sumar cantidad
+  const existing = tempRepuestos.find(r=>r.codigo===codigo);
+  if(existing){
+    existing.cantidad = Math.min(inv.stock, existing.cantidad + qty);
+    existing.costo_total = existing.cantidad * existing.costo_unit;
+  } else {
+    if(qty > inv.stock){
+      showToast('Stock insuficiente', inv.nombre+' tiene solo '+inv.stock+' unidades','⚠️');
+      return;
+    }
+    tempRepuestos.push({
+      codigo: inv.codigo,
+      nombre: inv.nombre,
+      cantidad: qty,
+      costo_unit: inv.costo_unit,
+      costo_total: qty * inv.costo_unit
+    });
+  }
+  sel.value='';
+  qtyEl.value=1;
+  renderRepModal();
+}
+
+function confirmRepuestos(){
+  const ot = OTs.find(o=>o.id===currentOTId);
+  if(!ot) return;
+
+  // Calcular diferencia respecto a los repuestos anteriores para ajustar stock
+  const prevReps = ot.repuestos || [];
+
+  // Devolver stock de los repuestos que tenía antes
+  prevReps.forEach(pr=>{
+    const inv = inventario.find(i=>i.codigo===pr.codigo);
+    if(inv) inv.stock += pr.cantidad;
+  });
+
+  // Descontar stock de los repuestos nuevos
+  const stockErrors = [];
+  tempRepuestos.forEach(nr=>{
+    const inv = inventario.find(i=>i.codigo===nr.codigo);
+    if(inv){
+      if(inv.stock < nr.cantidad){
+        stockErrors.push(nr.nombre + ': stock insuficiente ('+inv.stock+' disponibles)');
+      } else {
+        inv.stock -= nr.cantidad;
+      }
+    }
+  });
+
+  if(stockErrors.length>0){
+    showToast('Error de stock','Verifica: '+stockErrors[0],'❌');
+    // Revertir las devoluciones ya hechas
+    prevReps.forEach(pr=>{
+      const inv = inventario.find(i=>i.codigo===pr.codigo);
+      if(inv) inv.stock -= pr.cantidad;
+    });
+    return;
+  }
+
+  // Guardar en la OT
+  ot.repuestos = JSON.parse(JSON.stringify(tempRepuestos));
+  ot.costo_repuestos = tempRepuestos.reduce((s,r)=>s+r.costo_total,0);
+
+  // Refrescar inventario y OTs
+  if(window._invInit) renderInvTable(inventario);
+  refreshOTTable();
+  refreshDashboard('repuestos_cargados');
+  if(currentVersion>=2) saveToLocalStorage();
+
+  const total = ot.costo_repuestos;
+  closeRepModal();
+  showToast(currentOTId+' · Repuestos guardados',
+    tempRepuestos.length+' ítem(s) · $'+total.toLocaleString('es-CO')+' COP','🔩');
+  auLog('REPUESTOS', currentOTId+' · '+tempRepuestos.length+' rep · $'+total.toLocaleString('es-CO'), 'event');
+}
+
+// ══ EDICIÓN DE STOCK EN INVENTARIO ═════════════════════════════
+
+function renderInvTable(data){
+  const tbody=document.getElementById('inv-tbody');
+  tbody.innerHTML=data.map(item=>{
+    const total=(item.stock*item.costo_unit).toLocaleString('es-CO');
+    const minOk=item.stock>=item.minimo;
+    const minWarn=item.stock>=item.minimo*0.5&&item.stock<item.minimo;
+    const sc=minOk?'badge-green':minWarn?'badge-yellow':'badge-red';
+    const estado=minOk?'OK':minWarn?'Bajo':'Crítico';
+    const stockColor=item.stock<item.minimo?'#ff4d6d':item.stock<item.minimo*1.5?'#ffd166':'#00e5a0';
+    return `<tr id="inv-row-${item.codigo.replace('-','')}">
+      <td><b style="font-family:var(--font-mono)">${item.codigo}</b></td>
+      <td><b>${item.nombre}</b></td>
+      <td><span class="badge badge-purple">${item.categoria}</span></td>
+      <td style="font-family:var(--font-mono)">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button onclick="adjustStock('${item.codigo}',-1)" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--border2);background:none;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;transition:.15s;" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--muted)'">−</button>
+          <input class="inv-edit-input" id="inv-input-${item.codigo.replace('-','')}" type="number" min="0" value="${item.stock}" style="color:${stockColor}" onchange="setStock('${item.codigo}',this.value)" onblur="setStock('${item.codigo}',this.value)">
+          <button onclick="adjustStock('${item.codigo}',1)" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--border2);background:none;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;transition:.15s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--muted)'">+</button>
+        </div>
+      </td>
+      <td style="font-family:var(--font-mono)">${item.minimo}</td>
+      <td style="font-family:var(--font-mono)">${item.consumo}/mes</td>
+      <td style="font-family:var(--font-mono)">$${item.costo_unit.toLocaleString('es-CO')}</td>
+      <td style="font-family:var(--font-mono)" id="inv-total-${item.codigo.replace('-','')}">$${total}</td>
+      <td style="color:var(--muted);font-size:11px">${item.ubicacion}</td>
+      <td><span class="badge ${sc}">${estado}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function adjustStock(codigo, delta){
+  const item = inventario.find(i=>i.codigo===codigo);
+  if(!item) return;
+  item.stock = Math.max(0, item.stock+delta);
+  renderInvTable(inventario);
+  flashInvRow(codigo);
+  refreshDashboard('stock_ajustado');
+  if(currentVersion>=2) saveToLocalStorage();
+  showToast('Stock actualizado', codigo+' → '+item.stock+' unidades','📦');
+  auLog('STOCK', codigo+' · stock ajustado a '+item.stock, 'event');
+}
+
+function setStock(codigo, val){
+  const item = inventario.find(i=>i.codigo===codigo);
+  if(!item) return;
+  const n = parseInt(val);
+  if(isNaN(n)||n<0) return;
+  item.stock = n;
+  renderInvTable(inventario);
+  flashInvRow(codigo);
+  refreshDashboard('stock_manual');
+  if(currentVersion>=2) saveToLocalStorage();
+  auLog('STOCK', codigo+' · stock manual → '+n, 'event');
+}
+
+function flashInvRow(codigo){
+  const row = document.getElementById('inv-row-'+codigo.replace('-',''));
+  if(row){ row.classList.remove('inv-flash-row'); void row.offsetWidth; row.classList.add('inv-flash-row'); }
+}
+
+// ── Override localStorage to also persist inventario ──────────
+const _origSave = saveToLocalStorage;
+function saveToLocalStorage(){
+  try {
+    localStorage.setItem('cmms_ots', JSON.stringify(OTs)); // includes repuestos & mano_obra
+    localStorage.setItem('cmms_inv', JSON.stringify(inventario.map(i=>({codigo:i.codigo,stock:i.stock}))));
+    localStorage.setItem('cmms_ts', Date.now());
+  } catch(e){}
+}
+
+const _origLoad = loadFromLocalStorage;
+function loadFromLocalStorage(){
+  try {
+    const savedOTs = localStorage.getItem('cmms_ots');
+    if(savedOTs){ const p=JSON.parse(savedOTs); if(Array.isArray(p)&&p.length>0){OTs.length=0;p.forEach(o=>OTs.push(o));} }
+    const savedInv = localStorage.getItem('cmms_inv');
+    if(savedInv){ const p=JSON.parse(savedInv); if(Array.isArray(p)) p.forEach(s=>{ const it=inventario.find(i=>i.codigo===s.codigo); if(it) it.stock=s.stock; }); }
+    auLog('LOAD','localStorage · OTs + inventario restaurados','info');
+  } catch(e){}
+}
+
+const COLORS=['#00e5a0','#4e9cff','#ffd166','#ff6b35','#a78bfa','#ff4d6d','#06d6a0'];
+function alpha(hex,a){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return`rgba(${r},${g},${b},${a})`;}
+const CD={color:'#7b8ab8',plugins:{legend:{labels:{color:'#7b8ab8',font:{family:"'Space Mono',monospace",size:10}}},tooltip:{backgroundColor:'#111318',borderColor:'#22293a',borderWidth:1,titleColor:'#eef2ff',bodyColor:'#7b8ab8'}},scales:{x:{grid:{color:'rgba(34,41,58,.5)'},ticks:{color:'#7b8ab8',font:{family:"'Space Mono',monospace",size:9}}},y:{grid:{color:'rgba(34,41,58,.5)'},ticks:{color:'#7b8ab8',font:{family:"'Space Mono',monospace",size:9}}}}};
+function mo(e={}){return{...CD,...e,plugins:{...CD.plugins,...(e.plugins||{})},scales:{...CD.scales,...(e.scales||{})}};}
+
+// ══ DASHBOARD CHARTS ══════════════════════════════════════════
+function initDashboard(){
+  const eqNames=Object.keys(disponibilidadMensual);
+  new Chart(document.getElementById('trendChart'),{type:'line',data:{labels:meses,datasets:eqNames.map((e,i)=>({label:e,data:disponibilidadMensual[e],borderColor:COLORS[i],backgroundColor:alpha(COLORS[i],.07),tension:.4,pointRadius:3,pointHoverRadius:5,fill:false}))},options:mo({scales:{y:{...CD.scales.y,min:70,max:100,ticks:{...CD.scales.y.ticks,callback:v=>v+'%'}}}})});
+  new Chart(document.getElementById('barChart'),{type:'bar',data:{labels:equipos.map(e=>e.nombre.split(' ').slice(0,2).join(' ')),datasets:[{label:'Disponibilidad %',data:equipos.map(e=>+(e.mttf/(e.mttf+e.mttr)*100).toFixed(1)),backgroundColor:equipos.map((_,i)=>alpha(COLORS[i],.7)),borderColor:equipos.map((_,i)=>COLORS[i]),borderWidth:1,borderRadius:5}]},options:mo({scales:{y:{...CD.scales.y,min:60,max:100,ticks:{...CD.scales.y.ticks,callback:v=>v+'%'}}}})});
+  buildHeatmap();
+}
+
+function buildHeatmap(){
+  const cont=document.getElementById('heatmapContainer');
+  const eqKeys=Object.keys(disponibilidadMensual);
+  const hm=document.createElement('div');
+  hm.className='heatmap';
+  hm.style.gridTemplateColumns=`100px repeat(${meses.length},1fr)`;
+  const hEq=document.createElement('div');hEq.className='hm-cell hm-header';hEq.textContent='';hm.appendChild(hEq);
+  meses.forEach(m=>{const c=document.createElement('div');c.className='hm-cell hm-header';c.textContent=m;hm.appendChild(c);});
+  eqKeys.forEach(eq=>{
+    const lbl=document.createElement('div');lbl.className='hm-cell';lbl.style.cssText='color:var(--muted);font-size:9px;text-align:left;';lbl.textContent=eq.split(' ')[0];hm.appendChild(lbl);
+    disponibilidadMensual[eq].forEach(v=>{
+      const c=document.createElement('div');c.className='hm-cell';
+      const norm=(v-70)/30;
+      const r=Math.round(255-norm*200),g=Math.round(norm*200),b=Math.round(norm*80);
+      c.style.background=`rgba(${r},${g},${b},.75)`;c.style.color=v>82?'#000':'#fff';
+      c.textContent=v;c.title=`${eq}: ${v}%`;hm.appendChild(c);
+    });
+  });
+  cont.appendChild(hm);
+}
+
+// ══ CONFIABILIDAD CHARTS ════════════════════════════════════════
+function initConfiabilidad(){
+  const tbl=document.getElementById('reliabilityTable');
+  const heads=['ID','Equipo','Fallas','T. Rep (h)','MTTR (h)','T. Op (h)','MTTF (h)','Disponibilidad','Estado'];
+  tbl.innerHTML=`<thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+  const tbody=document.createElement('tbody');
+  equipos.forEach(e=>{
+    const disp=(e.mttf/(e.mttf+e.mttr)*100).toFixed(1);
+    const dOk=disp>=90,dW=disp>=80&&disp<90;
+    const mOk=e.mttr<=4,mW=e.mttr<=6&&e.mttr>4;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><span style="font-family:var(--font-mono);color:var(--muted)">${e.id}</span></td><td><b>${e.nombre}</b></td><td style="font-family:var(--font-mono)">${e.fallas}</td><td style="font-family:var(--font-mono)">${e.t_rep.toFixed(1)}</td><td><span class="badge ${mOk?'badge-green':mW?'badge-yellow':'badge-red'}">${e.mttr.toFixed(1)}h</span></td><td style="font-family:var(--font-mono)">${e.t_op.toFixed(1)}</td><td><span class="badge badge-blue">${e.mttf.toFixed(1)}h</span></td><td><span class="badge ${dOk?'badge-green':dW?'badge-yellow':'badge-red'}">${disp}%</span></td><td><span class="badge ${e.estado==='Operativo'?'badge-green':e.estado==='En Mantenimiento'?'badge-yellow':'badge-red'}">${e.estado}</span></td>`;
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+  new Chart(document.getElementById('mttrChart'),{type:'bar',data:{labels:equipos.map(e=>e.id),datasets:[{label:'MTTR (h)',data:equipos.map(e=>e.mttr),backgroundColor:equipos.map(e=>e.mttr<=4?alpha('#00e5a0',.7):e.mttr<=6?alpha('#ffd166',.7):alpha('#ff4d6d',.7)),borderRadius:5},{label:'Meta 4h',data:Array(equipos.length).fill(4),type:'line',borderColor:'#ff4d6d',borderDash:[5,5],pointRadius:0,borderWidth:1.5}]},options:mo({scales:{y:{...CD.scales.y,ticks:{...CD.scales.y.ticks,callback:v=>v+'h'}}}})});
+  new Chart(document.getElementById('mttfChart'),{type:'bar',data:{labels:equipos.map(e=>e.id),datasets:[{label:'MTTF (h)',data:equipos.map(e=>e.mttf),backgroundColor:equipos.map(e=>e.mttf>=40?alpha('#00e5a0',.7):e.mttf>=28?alpha('#ffd166',.7):alpha('#ff4d6d',.7)),borderRadius:5},{label:'Meta 30h',data:Array(equipos.length).fill(30),type:'line',borderColor:'#4e9cff',borderDash:[5,5],pointRadius:0,borderWidth:1.5}]},options:mo({scales:{y:{...CD.scales.y,ticks:{...CD.scales.y.ticks,callback:v=>v+'h'}}}})});
+  const dv=equipos.map(e=>+(e.mttf/(e.mttf+e.mttr)*100).toFixed(1));
+  new Chart(document.getElementById('dispChart'),{type:'bar',data:{labels:equipos.map(e=>e.id),datasets:[{label:'Disponibilidad %',data:dv,backgroundColor:dv.map(v=>v>=90?alpha('#00e5a0',.7):v>=80?alpha('#ffd166',.7):alpha('#ff4d6d',.7)),borderRadius:5},{label:'Meta 92%',data:Array(equipos.length).fill(92),type:'line',borderColor:'#ff4d6d',borderDash:[6,4],pointRadius:0,borderWidth:1.5}]},options:mo({scales:{y:{...CD.scales.y,min:60,max:100,ticks:{...CD.scales.y.ticks,callback:v=>v+'%'}}}})});
+  const rc=document.getElementById('relBarsContainer');
+  equipos.forEach(e=>{
+    const d=(e.mttf/(e.mttf+e.mttr)*100).toFixed(1);
+    const color=d>=90?'#00e5a0':d>=80?'#ffd166':'#ff4d6d';
+    rc.innerHTML+=`<div class="rel-bar-wrap"><div class="rel-bar-top"><span class="rel-bar-name">${e.nombre}</span><span class="rel-bar-val">${d}% · MTTF ${e.mttf}h · MTTR ${e.mttr}h</span></div><div class="rel-bar-bg"><div class="rel-bar-fill" style="width:${d}%;background:${color}"></div></div></div>`;
+  });
+}
+
+// ══ ÓRDENES ════════════════════════════════════════════════════
+function initOrdenes(){
+  const tipos={Correctivo:0,Preventivo:0,Predictivo:0};
+  OTs.forEach(o=>tipos[o.tipo]=(tipos[o.tipo]||0)+1);
+  new Chart(document.getElementById('tipoOTChart'),{type:'doughnut',data:{labels:Object.keys(tipos),datasets:[{data:Object.values(tipos),backgroundColor:[alpha('#ff4d6d',.8),alpha('#00e5a0',.8),alpha('#4e9cff',.8)],borderColor:'#111318',borderWidth:3}]},options:{...CD,scales:{},cutout:'65%',plugins:{...CD.plugins}}});
+  new Chart(document.getElementById('cumplOTChart'),{type:'line',data:{labels:meses,datasets:[{label:'% Cumplimiento',data:[72,78,75,80,83,85,80,82,84,82],borderColor:'#00e5a0',backgroundColor:alpha('#00e5a0',.1),fill:true,tension:.4,pointRadius:4},{label:'Meta 90%',data:Array(10).fill(90),borderColor:'#ff4d6d',borderDash:[6,4],pointRadius:0,borderWidth:1.5}]},options:mo({scales:{y:{...CD.scales.y,min:60,max:100,ticks:{...CD.scales.y.ticks,callback:v=>v+'%'}}}})});
+  refreshOTTable();
+}
+
+// ══ EQUIPOS ═══════════════════════════════════════════════════
+function initEquipos(){
+  const crit={Alta:0,Crítica:0,Media:0,Baja:0};
+  const est={Operativo:0,'En Mantenimiento':0,'Fuera de Servicio':0};
+  equipos.forEach(e=>{crit[e.criticidad]=(crit[e.criticidad]||0)+1;est[e.estado]=(est[e.estado]||0)+1;});
+  new Chart(document.getElementById('criticidadChart'),{type:'doughnut',data:{labels:Object.keys(crit),datasets:[{data:Object.values(crit),backgroundColor:[alpha('#ff6b35',.8),alpha('#ff4d6d',.8),alpha('#ffd166',.8),alpha('#00e5a0',.8)],borderColor:'#111318',borderWidth:3}]},options:{...CD,scales:{},cutout:'60%',plugins:{...CD.plugins}}});
+  new Chart(document.getElementById('estadoChart'),{type:'doughnut',data:{labels:Object.keys(est),datasets:[{data:Object.values(est),backgroundColor:[alpha('#00e5a0',.8),alpha('#ffd166',.8),alpha('#ff4d6d',.8)],borderColor:'#111318',borderWidth:3}]},options:{...CD,scales:{},cutout:'60%',plugins:{...CD.plugins}}});
+  const tbl=document.getElementById('equiposTable');
+  const heads=['ID','Equipo','Ubicación','Estado','F. Instalación','Criticidad','MTTR','MTTF','Disp.'];
+  tbl.innerHTML=`<thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+  const tbody=document.createElement('tbody');
+  equipos.forEach(e=>{
+    const d=(e.mttf/(e.mttf+e.mttr)*100).toFixed(1);
+    const sc=e.estado==='Operativo'?'badge-green':e.estado==='En Mantenimiento'?'badge-yellow':'badge-red';
+    const cc=e.criticidad==='Crítica'?'badge-red':e.criticidad==='Alta'?'badge-yellow':e.criticidad==='Media'?'badge-blue':'badge-green';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><b style="font-family:var(--font-mono)">${e.id}</b></td><td><b>${e.nombre}</b></td><td style="color:var(--muted)">${e.ubicacion}</td><td><span class="badge ${sc}">${e.estado}</span></td><td style="font-family:var(--font-mono);font-size:10px">${e.instalacion}</td><td><span class="badge ${cc}">${e.criticidad}</span></td><td style="font-family:var(--font-mono)">${e.mttr}h</td><td style="font-family:var(--font-mono)">${e.mttf}h</td><td><span class="badge ${+d>=90?'badge-green':+d>=80?'badge-yellow':'badge-red'}">${d}%</span></td>`;
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+}
+
+// ══ FASES ══════════════════════════════════════════════════════
+function initFases(){
+  const criterios=[
+    {nombre:'Diseño del Sistema',pct:20,color:'#00e5a0'},
+    {nombre:'Uso de Excel',pct:20,color:'#4e9cff'},
+    {nombre:'Indicadores KPI',pct:20,color:'#ffd166'},
+    {nombre:'Análisis',pct:20,color:'#ff6b35'},
+    {nombre:'Sustentación',pct:20,color:'#a78bfa'},
+  ];
+  const c=document.getElementById('evalBars');
+  criterios.forEach(cr=>{c.innerHTML+=`<div class="rel-bar-wrap"><div class="rel-bar-top"><span class="rel-bar-name">${cr.nombre}</span><span class="rel-bar-val" style="color:${cr.color}">${cr.pct}%</span></div><div class="rel-bar-bg"><div class="rel-bar-fill" style="width:100%;background:${cr.color}"></div></div></div>`;});
+}
+
+// ══ EXCEL EXPORT ═══════════════════════════════════════════════
+function exportExcel(tipo){
+  const wb = XLSX.utils.book_new();
+
+  if(tipo==='equipos'||tipo==='completo'){
+    const eqData=equipos.map(e=>({
+      'ID':e.id,'Equipo':e.nombre,'Ubicación':e.ubicacion,'Estado':e.estado,
+      'Instalación':e.instalacion,'Criticidad':e.criticidad,
+      'MTTR (h)':e.mttr,'MTTF (h)':e.mttf,'Fallas':e.fallas,
+      'T. Reparación (h)':e.t_rep,'T. Operación (h)':e.t_op,
+      'Disponibilidad (%)':+(e.mttf/(e.mttf+e.mttr)*100).toFixed(1)
+    }));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(eqData),'Equipos');
+  }
+  if(tipo==='ordenes'||tipo==='completo'){
+    const otData=OTs.map(o=>{
+      const repCosto = (o.repuestos||[]).reduce((s,r)=>s+r.costo_total,0);
+      const moCosto = (o.mano_obra||[]).reduce((s,m)=>s+m.costo_total,0);
+      const moHrs = (o.mano_obra||[]).reduce((s,m)=>s+m.horas,0);
+      return {
+        'ID OT':o.id,'Equipo':o.equipo,'Fecha':o.fecha,'Tipo':o.tipo,
+        'Falla':o.falla,'Actividad':o.actividad,'Técnico':o.tecnico,
+        'Tiempo Real (h)':o.tiempo,'Estado':o.estado,
+        'N° Repuestos':(o.repuestos||[]).length,
+        'Costo Repuestos (COP)':repCosto,
+        'N° Act. M.O.':(o.mano_obra||[]).length,
+        'Horas M.O.':moHrs,
+        'Costo M.O. (COP)':moCosto,
+        'Costo Total OT (COP)':repCosto+moCosto
+      };
+    });
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(otData),'Órdenes de Trabajo');
+
+    // Detalle de mano de obra por OT
+    const moDetalle=[];
+    OTs.forEach(o=>{
+      (o.mano_obra||[]).forEach(m=>{
+        moDetalle.push({
+          'ID OT':o.id,'Equipo':o.equipo,'Tipo OT':o.tipo,'Estado OT':o.estado,
+          'Código M.O.':m.codigo,'Actividad':m.nombre,'Categoría':m.categoria,
+          'Especialidad':m.especialidad,'Horas':m.horas,
+          'Tarifa/h (COP)':m.tarifa_h,'Costo Total (COP)':m.costo_total
+        });
+      });
+    });
+    if(moDetalle.length>0) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(moDetalle),'Detalle M.O. por OT');
+  }
+  if(tipo==='personal'||tipo==='completo'){
+    const persData=personal.map(p=>({'ID':p.id,'Nombre':p.nombre,'Especialidad':p.especialidad,'Turno':p.turno,'Experiencia (años)':p.experiencia,'OTs Asignadas':p.ots,'Activo':p.activo?'Sí':'No'}));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(persData),'Personal');
+  }
+  if(tipo==='inventario'||tipo==='completo'){
+    const invData=inventario.map(i=>({'Código':i.codigo,'Repuesto':i.nombre,'Categoría':i.categoria,'Stock Actual':i.stock,'Stock Mínimo':i.minimo,'Consumo/Mes':i.consumo,'Costo Unit. (COP)':i.costo_unit,'Costo Total (COP)':i.stock*i.costo_unit,'Ubicación':i.ubicacion,'Estado':i.stock>=i.minimo?'OK':i.stock>=i.minimo*0.5?'Bajo':'Crítico'}));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(invData),'Inventario');
+  }
+  if(tipo==='confiabilidad'||tipo==='completo'){
+    const confData=equipos.map(e=>({'ID':e.id,'Equipo':e.nombre,'Fallas':e.fallas,'T. Reparación (h)':e.t_rep,'MTTR (h)':e.mttr,'T. Operación (h)':e.t_op,'MTTF (h)':e.mttf,'Disponibilidad (%)':+(e.mttf/(e.mttf+e.mttr)*100).toFixed(1),'Estado':e.estado,'Meta MTTR (h)':4,'Meta MTTF (h)':30,'Meta Disponibilidad (%)':92}));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(confData),'Confiabilidad');
+  }
+  if(tipo==='dashboard'||tipo==='completo'){
+    const kpiData=[
+      {Indicador:'Disponibilidad Global',Valor:'89.4%',Meta:'92%',Estado:'Por mejorar',Variación:'+2.1% vs mes anterior'},
+      {Indicador:'MTTR Promedio',Valor:'4.2h',Meta:'≤4h',Estado:'Alerta',Variación:'−0.8h vs mes anterior'},
+      {Indicador:'MTTF Promedio',Valor:'34.6h',Meta:'≥30h',Estado:'Cumple',Variación:'+3.2h vs meta'},
+      {Indicador:'% Cumplimiento OT',Valor:'82.3%',Meta:'90%',Estado:'Por mejorar',Variación:'→ Sin cambio'},
+      {Indicador:'OT Abiertas',Valor:'14',Meta:'<10',Estado:'Crítico',Variación:'+3 críticas'},
+      {Indicador:'Costo Repuestos',Valor:'$4.7M',Meta:'$5.0M',Estado:'Dentro de ppto.',Variación:'→ $0.3M disponible'},
+    ];
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(kpiData),'KPIs Dashboard');
+    // Disponibilidad mensual
+    const dispRows=Object.entries(disponibilidadMensual).map(([eq,vals])=>{
+      const row={'Equipo':eq};
+      meses.forEach((m,i)=>row[m]=vals[i]);
+      return row;
+    });
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(dispRows),'Disponibilidad Mensual');
+  }
+
+  if(tipo==='mano_obra'||tipo==='completo'){
+    const moData = catalogoMO.map(m=>({
+      'Código':m.codigo,'Actividad':m.nombre,'Categoría':m.categoria,
+      'Tipos de Mantenimiento':m.tipo_mt.join(', '),
+      'Tiempo Estimado (h)':m.tiempo_est,'Tarifa/h (COP)':m.tarifa_h,
+      'Costo Estimado (COP)':m.tiempo_est*m.tarifa_h,'Especialidad':m.especialidad
+    }));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(moData),'Catálogo Mano de Obra');
+  }
+
+  // Ensure at least one sheet
+  if(wb.SheetNames.length===0){
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{Nota:'Sin datos'}]),'Datos');
+  }
+
+  const names={
+    equipos:'CMMS_Equipos',ordenes:'CMMS_OrdenesTrabajo',personal:'CMMS_Personal',
+    inventario:'CMMS_Inventario',confiabilidad:'CMMS_Confiabilidad',
+    dashboard:'CMMS_KPIs_Dashboard',mano_obra:'CMMS_CatalogoManoObra',
+    completo:'CMMS_BaseDatos_Completa'
+  };
+  XLSX.writeFile(wb,(names[tipo]||'CMMS_Export')+'.xlsx');
+  showToast('Archivo descargado exitosamente',names[tipo]+'.xlsx generado','⬇️');
+}
+</script>
+<!-- ══ MODAL MANO DE OBRA EN OT ══ -->
+<div class="modal-overlay" id="modal-mano-obra">
+  <div class="modal" style="max-width:680px;">
+    <div class="modal-header">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--accent3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">// carga de mano de obra</div>
+        <div class="modal-title">👷 Mano de Obra · <span id="mo-modal-ot-id" style="color:var(--accent3)"></span></div>
+        <div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);margin-top:3px;">
+          Equipo: <b id="mo-modal-ot-equipo" style="color:var(--text)"></b> &nbsp;·&nbsp; Tipo: <b id="mo-modal-ot-tipo" style="color:var(--accent3)"></b>
+        </div>
+      </div>
+      <button class="modal-close" onclick="closeMOModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Agregar actividad -->
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;">
+        <div style="font-size:10px;font-weight:700;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;">
+          // Agregar Actividad &nbsp;<span style="color:var(--accent3);font-weight:400">· ★ = sugeridas para este tipo de OT</span>
+        </div>
+        <div class="rep-add-row">
+          <select class="form-select" id="mo-select" style="flex:1;min-width:220px;" onchange="onMOSelect()">
+            <option value="">Seleccionar actividad de mano de obra...</option>
+          </select>
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <label style="font-size:9px;color:var(--muted);font-family:var(--font-mono);">HORAS</label>
+            <input class="rep-qty-input" id="mo-hrs" type="number" min="0.5" step="0.5" placeholder="h" style="width:70px;">
+          </div>
+          <button class="btn-add-rep" style="background:rgba(78,156,255,.1);border-color:var(--accent3);color:var(--accent3);" onclick="addMOToModal()">+ Agregar</button>
+        </div>
+      </div>
+
+      <!-- Lista de actividades cargadas -->
+      <div style="font-size:10px;font-weight:700;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;">// Actividades en esta OT</div>
+      <div id="mo-modal-list"></div>
+      <div id="mo-modal-total" style="font-family:var(--font-mono);font-size:11px;text-align:right;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);"></div>
+
+    </div>
+    <div class="modal-footer" style="justify-content:space-between;align-items:center;">
+      <div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);">Las horas totales actualizarán el tiempo de la OT automáticamente.</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" onclick="closeMOModal()">Cancelar</button>
+        <button class="btn btn-blue" onclick="confirmMO()">Guardar mano de obra →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL REPUESTOS EN OT ══ -->
+<div class="modal-overlay" id="modal-repuestos">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-header">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--accent5);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px">// carga de materiales</div>
+        <div class="modal-title">🔩 Repuestos · <span id="rep-modal-ot-id" style="color:var(--accent5)"></span></div>
+        <div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);margin-top:3px;">
+          Equipo: <b id="rep-modal-ot-equipo" style="color:var(--text)"></b> &nbsp;·&nbsp; Estado: <b id="rep-modal-ot-estado" style="color:var(--yellow)"></b>
+        </div>
+      </div>
+      <button class="modal-close" onclick="closeRepModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Agregar repuesto -->
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;">
+        <div style="font-size:10px;font-weight:700;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;">// Agregar Repuesto</div>
+        <div class="rep-add-row">
+          <select class="form-select rep-add-row" id="rep-select" style="flex:1;min-width:200px;">
+            <option value="">Seleccionar repuesto del inventario...</option>
+          </select>
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <label style="font-size:9px;color:var(--muted);font-family:var(--font-mono);">CANTIDAD</label>
+            <input class="rep-qty-input" id="rep-qty" type="number" min="1" value="1">
+          </div>
+          <button class="btn-add-rep" onclick="addRepToModal()">+ Agregar</button>
+        </div>
+      </div>
+
+      <!-- Lista de repuestos cargados -->
+      <div style="font-size:10px;font-weight:700;font-family:var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;">// Repuestos en esta OT</div>
+      <div class="rep-list" id="rep-modal-list"></div>
+      <div id="rep-modal-total" class="rep-cost-total" style="margin-top:8px;"></div>
+      <div id="rep-modal-warnings" style="margin-top:8px;"></div>
+
+    </div>
+    <div class="modal-footer" style="justify-content:space-between;align-items:center;">
+      <div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);">Los cambios actualizarán el inventario automáticamente.</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" onclick="closeRepModal()">Cancelar</button>
+        <button class="btn btn-purple" onclick="confirmRepuestos()">Guardar y actualizar stock →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AUTO-UPDATE PANEL -->
+<div class="autoupdate-panel hidden" id="aupanel">
+  <div class="aup-header">
+    <div class="aup-title">⚡ Motor de Auto-Actualización</div>
+    <button class="aup-close" onclick="toggleAUPanel()">✕</button>
+  </div>
+  <div class="aup-body">
+    <div class="version-tabs">
+      <button class="ver-btn active" id="verBtn1" onclick="setVersion(1)">V1 · Simple</button>
+      <button class="ver-btn" id="verBtn2" onclick="setVersion(2)">V2 · Intermedia</button>
+      <button class="ver-btn" id="verBtn3" onclick="setVersion(3)">V3 · Robusta</button>
+    </div>
+    <div class="ver-desc" id="verDesc">
+      <b style="color:var(--accent)">Versión 1 · Polling interno</b><br>
+      Recalcula KPIs desde el array OTs[] en memoria. Ideal para demos. Sin servidor, sin persistencia.
+    </div>
+    <div class="aup-interval">
+      <label>Intervalo:</label>
+      <input type="number" id="auInterval" value="15" min="5" max="300">
+      <span style="font-size:10px;color:var(--muted);font-family:var(--font-mono)">segundos</span>
+    </div>
+    <div class="aup-controls">
+      <button class="aup-btn aup-btn-start" onclick="startAutoUpdate()">▶ Iniciar</button>
+      <button class="aup-btn aup-btn-stop" onclick="stopAutoUpdate()">⏹ Detener</button>
+      <button class="aup-btn" style="background:rgba(78,156,255,.1);border-color:var(--accent3);color:var(--accent3)" onclick="manualRefresh()">↻ Forzar</button>
+    </div>
+    <div class="aup-log" id="aupLog">
+      <div class="log-entry"><span class="log-time">00:00:00</span><span class="log-event info">Sistema listo · Motor V1 activo</span></div>
+    </div>
+  </div>
+</div>
+
+</body>
